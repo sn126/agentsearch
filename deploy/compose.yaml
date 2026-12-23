@@ -1,0 +1,50 @@
+name: agentsearch
+services:
+  postgres:
+    # postgres:17 + pgvector + pg_textsearch (deploy/postgres/Dockerfile)
+    image: agentsearch-postgres:17
+    build: ./postgres
+    environment: {POSTGRES_PASSWORD: postgres}
+    ports: ["5433:5432"]
+    volumes: [pg:/var/lib/postgresql/data, ./postgres-init.sql:/docker-entrypoint-initdb.d/00-init.sql:ro]
+    command: ["postgres", "-c", "max_connections=300", "-c", "shared_preload_libraries=pg_textsearch"]
+    healthcheck: {test: ["CMD-SHELL", "pg_isready -U postgres"], interval: 2s, retries: 30}
+  opensearch:
+    # Optional chunk index (scale profile): `docker compose --profile opensearch up -d` and
+    # AS_SEARCH_BACKEND=opensearch (or AS_INDEX_BACKENDS=postgres,opensearch to project into both).
+    profiles: [opensearch]
+    image: opensearchproject/opensearch:3.3.0
+    environment:
+      discovery.type: single-node
+      DISABLE_SECURITY_PLUGIN: "true"
+      DISABLE_INSTALL_DEMO_CONFIG: "true"
+      OPENSEARCH_JAVA_OPTS: -Xms1g -Xmx1g
+    ports: ["9201:9200"]
+    volumes: [os:/usr/share/opensearch/data]
+    healthcheck: {test: ["CMD-SHELL", "curl -sf localhost:9200/_cluster/health"], interval: 3s, retries: 60}
+  valkey:
+    image: valkey/valkey:8.1
+    ports: ["6380:6379"]
+  tei-embed:
+    image: ${TEI_IMAGE:-ghcr.io/huggingface/text-embeddings-inference:cpu-arm64-latest}
+    command: ["--model-id", "BAAI/bge-small-en-v1.5", "--max-client-batch-size", "64"]
+    ports: ["8081:80"]
+    volumes: [hf:/data]
+  tei-rerank:
+    image: ${TEI_IMAGE:-ghcr.io/huggingface/text-embeddings-inference:cpu-arm64-latest}
+    command: ["--model-id", "BAAI/bge-reranker-base", "--max-client-batch-size", "128"]
+    ports: ["8082:80"]
+    volumes: [hf:/data]
+  tei-rerank-fast:
+    image: ${TEI_IMAGE:-ghcr.io/huggingface/text-embeddings-inference:cpu-arm64-latest}
+    command: ["--model-id", "cross-encoder/ms-marco-MiniLM-L-6-v2", "--max-client-batch-size", "128"]
+    ports: ["8083:80"]
+    volumes: [hf:/data]
+  mock-oidc:
+    # Dev/test OpenID Connect provider. Issuers are http://localhost:8085/<any-id>.
+    # Interactive login is on: its login form takes a username and a JSON claims box (email, groups, ...).
+    image: ghcr.io/navikt/mock-oauth2-server:8.0.1
+    environment: {SERVER_PORT: "8080", JSON_CONFIG_PATH: /config/mock-oidc.json}
+    ports: ["8085:8080"]
+    volumes: [./mock-oidc.json:/config/mock-oidc.json:ro]
+volumes: {pg: {}, os: {}, hf: {}}

@@ -1,0 +1,20 @@
+# /etc/systemd/system/agentsearch.service: the agentsearch compose stack, back after every reboot.
+# Compose files: COMPOSE_FILE in the env file if set (e.g. compose.yaml plus your own overlay), else compose.yaml in
+# the working directory. Profiles: COMPOSE_PROFILES in the env file.
+[Unit]
+Description=agentsearch (docker compose stack in /opt/agentsearch)
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=/opt/agentsearch/deploy/prod
+ExecStart=/usr/bin/docker compose --env-file /etc/agentsearch/agentsearch.env up -d --pull never --remove-orphans --wait --wait-timeout 600
+ExecStop=/usr/bin/docker compose --env-file /etc/agentsearch/agentsearch.env down
+TimeoutStartSec=720
+TimeoutStopSec=180
+
+[Install]
+WantedBy=multi-user.target

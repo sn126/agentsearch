@@ -1,0 +1,102 @@
+{
+ "model": "llama3.1:8b",
+ "provider": "openai_compat",
+ "source": "synthetic: Ollama Chat Completions shapes; a small model that writes its tool call as text instead of a tool_calls entry (the common failure without a tool parser)",
+ "discover": {
+  "show": {
+   "model_info": {
+    "general.parameter_count": 8030261248,
+    "llama.context_length": 131072
+   }
+  }
+ },
+ "responses": {
+  "text": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "id": "chatcmpl-001",
+    "object": "chat.completion",
+    "created": 1797360001,
+    "model": "llama3.1:8b",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "pong"
+      },
+      "finish_reason": "stop"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 40,
+     "completion_tokens": 12,
+     "total_tokens": 52,
+     "prompt_tokens_details": {
+      "cached_tokens": 0
+     }
+    },
+    "system_fingerprint": "fp_ollama"
+   }
+  },
+  "tool": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "id": "chatcmpl-002",
+    "object": "chat.completion",
+    "created": 1797360002,
+    "model": "llama3.1:8b",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "{\"name\": \"get_weather\", \"parameters\": {\"city\": \"Paris\"}}"
+      },
+      "finish_reason": "stop"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 40,
+     "completion_tokens": 12,
+     "total_tokens": 52,
+     "prompt_tokens_details": {
+      "cached_tokens": 0
+     }
+    },
+    "system_fingerprint": "fp_ollama"
+   }
+  },
+  "structured": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "id": "chatcmpl-006",
+    "object": "chat.completion",
+    "created": 1797360006,
+    "model": "llama3.1:8b",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "{\"doc_type\": \"invoice\", \"number\": \"INV-1042\", \"amount\": 1250.0, \"currency\": \"EUR\", \"parties\": [\"Acme GmbH\", \"Globex Ltd\"]}"
+      },
+      "finish_reason": "stop"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 40,
+     "completion_tokens": 12,
+     "total_tokens": 52,
+     "prompt_tokens_details": {
+      "cached_tokens": 0
+     }
+    },
+    "system_fingerprint": "fp_ollama"
+   }
+  }
+ }
+}

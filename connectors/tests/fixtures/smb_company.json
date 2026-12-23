@@ -1,0 +1,87 @@
+{
+  "_comment": "SMB/NTFS leak fixture. Domain S-1-5-21-100-200-300 (corp.example). Topologies: three-deep nested groups (Auditors in FinReports in Finance), broken inheritance (finance/, hr/, projects/ protected), deny ACEs on a user, on a nested group and on a group with a foreign member (fail closed), a deny on an unresolvable foreign SID (fail closed), an orphaned (deleted) SID, a SID-history alias, inherit-only ACEs, traverse-only ACEs, a null DACL, OWNER RIGHTS, a user whose UPN and mail differ, and an outside user. `users` is the ground truth: each user's Windows token (user SID + transitive groups) and the email they sign in with. `narrowing` lists the files where the product is deliberately stricter than Windows (fail closed).",
+  "domain": "corp.example",
+  "users": {
+    "alice": {"email": "alice@corp.example", "sid": "S-1-5-21-100-200-300-2001"},
+    "bob": {"email": "bob@corp.example", "sid": "S-1-5-21-100-200-300-2002"},
+    "carol": {"email": "carol@corp.example", "sid": "S-1-5-21-100-200-300-2003"},
+    "dave": {"email": "dave@corp.example", "sid": "S-1-5-21-100-200-300-2004"},
+    "erin": {"email": "erin@corp.example", "sid": "S-1-5-21-100-200-300-2005"},
+    "gina": {"email": "gina@corp.example", "sid": "S-1-5-21-100-200-300-2007"},
+    "henry": {"email": "henry.ford@corp.example", "sid": "S-1-5-21-100-200-300-2008"},
+    "frank": {"email": "frank@partner.example", "sid": null}
+  },
+  "narrowing": ["docs/hr/contractors-note.txt", "docs/shared/vendor.txt"],
+  "directory": {
+    "domain_sids": ["S-1-5-21-100-200-300"],
+    "objects": {
+      "S-1-5-21-100-200-300-2001": {"kind": "user", "upn": "alice@corp.example", "mail": "alice@corp.example", "name": "alice"},
+      "S-1-5-21-100-200-300-2002": {"kind": "user", "upn": "bob@corp.example", "mail": "bob@corp.example", "name": "bob"},
+      "S-1-5-21-100-200-300-2003": {"kind": "user", "upn": "carol@corp.example", "mail": "carol@corp.example", "name": "carol"},
+      "S-1-5-21-100-200-300-2004": {"kind": "user", "upn": "dave@corp.example", "mail": "dave@corp.example", "name": "dave"},
+      "S-1-5-21-100-200-300-2005": {"kind": "user", "upn": "erin@corp.example", "mail": "erin@corp.example", "name": "erin"},
+      "S-1-5-21-100-200-300-2007": {"kind": "user", "upn": "gina@corp.example", "mail": "gina@corp.example", "name": "gina", "sid_history": ["S-1-5-21-777-777-777-3007"]},
+      "S-1-5-21-100-200-300-2008": {"kind": "user", "upn": "hford@corp.example", "mail": "henry.ford@corp.example", "name": "hford"},
+      "S-1-5-21-100-200-300-1101": {"kind": "group", "name": "Finance", "members": ["S-1-5-21-100-200-300-2001", "S-1-5-21-100-200-300-1102"]},
+      "S-1-5-21-100-200-300-1102": {"kind": "group", "name": "FinReports", "members": ["S-1-5-21-100-200-300-2002", "S-1-5-21-100-200-300-1103"]},
+      "S-1-5-21-100-200-300-1103": {"kind": "group", "name": "Auditors", "members": ["S-1-5-21-100-200-300-2007"]},
+      "S-1-5-21-100-200-300-1104": {"kind": "group", "name": "HR", "members": ["S-1-5-21-100-200-300-2003", "S-1-5-21-100-200-300-2008"]},
+      "S-1-5-21-100-200-300-1105": {"kind": "group", "name": "Contractors", "members": ["S-1-5-21-100-200-300-2005", "S-1-5-21-999-999-999-5001"]},
+      "S-1-5-21-100-200-300-3001": {"kind": "computer", "name": "FILES01$"}
+    }
+  },
+  "fs": {
+    "server": "files01.corp.example",
+    "shares": {
+      "docs": {
+        "acl": [["allow", "S-1-5-21-100-200-300-513", "read"], ["allow", "S-1-5-32-544", "full"], ["allow", "S-1-3-0", "full", ["oi", "ci", "io"]]],
+        "children": {
+          "public": {"children": {
+            "handbook.txt": {"text": "Employee handbook: holidays, expenses and the travel policy for everyone."},
+            "logo.png": {"text": "binary-ish"}
+          }},
+          "finance": {
+            "protected": true,
+            "acl": [["allow", "S-1-5-21-100-200-300-1101", "read"], ["allow", "S-1-5-18", "full"]],
+            "children": {
+              "budget.txt": {"text": "Finance budget 2027: capex and opex lines for every department."},
+              "payroll.txt": {"acl": [["allow", "S-1-5-21-100-200-300-1104", "read"]], "text": "Payroll summary shared with HR and finance."},
+              "reports": {"children": {
+                "q4.txt": {"acl": [["deny", "S-1-5-21-100-200-300-1102", "read"]], "text": "Q4 board report draft: restricted from the reports team."},
+                "q3.txt": {"text": "Q3 report, published to the whole finance tree."}
+              }}
+            }
+          },
+          "hr": {
+            "protected": true,
+            "acl": [["allow", "S-1-5-21-100-200-300-1104", "modify"]],
+            "children": {
+              "reviews.txt": {"text": "Performance reviews for the HR team only."},
+              "contractors-note.txt": {"acl": [["deny", "S-1-5-21-100-200-300-1105", "read"]], "text": "Note about contractor rates, hidden from contractors."},
+              "write-only-drop.txt": {"protected": true, "acl": [["allow", "S-1-5-21-100-200-300-1104", "write"]], "text": "A drop box file HR can write but not read."}
+            }
+          },
+          "shared": {"children": {
+            "secret-plans.txt": {"acl": [["deny", "S-1-5-21-100-200-300-2005", "read"]], "text": "Plans everyone sees except Erin."},
+            "vendor.txt": {"acl": [["deny", "S-1-5-21-999-999-999-4242", "read"]], "text": "Vendor contract with a deny for a foreign account."},
+            "orphan.txt": {"acl": [["allow", "S-1-5-21-100-200-300-1199", "read"], ["deny", "S-1-5-21-100-200-300-1198", "read"]], "text": "File with ACEs for deleted accounts."},
+            "history.txt": {"protected": true, "acl": [["allow", "S-1-5-21-777-777-777-3007", "read"]], "text": "Granted to Gina's old SID from before the domain migration."},
+            "henry.txt": {"protected": true, "acl": [["allow", "S-1-5-21-100-200-300-2008", "read"]], "text": "Henry signs in with his mail address, not his UPN."},
+            "computer.txt": {"protected": true, "acl": [["allow", "S-1-5-21-100-200-300-3001", "read"], ["allow", "S-1-5-21-100-200-300-2004", "read"]], "text": "A computer account and Dave."}
+          }},
+          "projects": {
+            "protected": true,
+            "acl": [["allow", "S-1-5-21-100-200-300-2001", "read"], ["allow", "S-1-5-21-100-200-300-1104", "traverse"], ["allow", "S-1-5-21-100-200-300-1103", "read", ["oi", "io"]]],
+            "children": {
+              "plan.txt": {"text": "Project plan: alice reads it, auditors inherit read, HR only traverses."},
+              "owner.txt": {"protected": true, "owner": "S-1-5-21-100-200-300-2002", "acl": [["allow", "S-1-3-4", "read"]], "text": "OWNER RIGHTS: Bob owns this file."}
+            }
+          },
+          "legacy": {"children": {
+            "open.txt": {"dacl": "null", "text": "A file with a null DACL is open to everyone."}
+          }}
+        }
+      }
+    }
+  }
+}

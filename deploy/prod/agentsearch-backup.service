@@ -1,0 +1,12 @@
+# /etc/systemd/system/agentsearch-backup.service: one nightly backup (see agentsearch-backup.timer).
+[Unit]
+Description=agentsearch nightly backup (pg_dump, object store, secret key)
+Requires=docker.service
+After=docker.service agentsearch.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/agentsearch/deploy/prod/backup.sh
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=3600

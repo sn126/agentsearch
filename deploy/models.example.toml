@@ -1,0 +1,70 @@
+# Model routing (AS_MODELS_FILE=/path/to/models.toml). Read by the gateway and the worker; see
+# backend/src/agentsearch/llm/routing.py. Without a file, AS_MODEL_PRESET (default t1) and the built-in Claude
+# descriptors apply. Check a config with `agentsearch model routes`; probe a model with
+# `agentsearch model doctor --model <id> [--save]`.
+
+# t1: Claude (lite on claude-sonnet-5-5, base/core/pro on claude-opus-5-5, judge on claude-haiku-5-5)
+# t1-opus: every stage on claude-opus-5-5 (the original behaviour)
+# t2: every stage on AS_OPENAI_COMPAT_MODEL at AS_OPENAI_COMPAT_BASE_URL
+preset = "t2"
+
+# Fail closed: every stage at every tier must route to an endpoint marked local = true, or the gateway refuses
+# to start; web search tools are refused. (AS_LOCAL_MODELS_ONLY=true does the same.)
+local_models_only = true
+
+[endpoints.vllm]
+provider = "openai_compat"          # anthropic | openai_compat
+base_url = "http://vllm.models.svc:8000/v1"
+api_key_env = "VLLM_API_KEY"        # the NAME of the env var holding the key; omit for no auth
+auth = "bearer"                     # bearer | api-key (Azure OpenAI) | none
+local = true                        # inside the deployment's boundary
+
+# [endpoints.azure]
+# provider = "openai_compat"
+# base_url = "https://acme.openai.azure.com"
+# auth = "api-key"
+# api_key_env = "AZURE_OPENAI_API_KEY"
+# api_version = "2024-10-21"         # model `upstream` = the deployment name
+
+# Claude through Bedrock or Vertex instead of the first-party API: AS_ANTHROPIC_PLATFORM=bedrock|vertex,
+# AS_ANTHROPIC_REGION, AS_ANTHROPIC_PROJECT_ID (Vertex), or an endpoint here:
+# [endpoints.bedrock]
+# provider = "anthropic"
+# platform = "bedrock"
+# region = "eu-central-1"
+# [models."claude-opus-5-5"]
+# endpoint = "bedrock"
+# upstream = "anthropic.claude-opus-5-5"
+
+[models."qwen3-32b"]
+endpoint = "vllm"
+upstream = "Qwen/Qwen3-32B"         # id the server knows the model by
+model_class = "open"                # frontier | open (open models are capped at T2, or T3 under 20 B)
+params_b = 32
+context_tokens = 131072
+max_output_tokens = 8192
+structured_output = "grammar"       # strict_schema | grammar | json_mode | none
+tier = "T2"                         # declared; `model doctor --save` can only lower it
+# price = { input = 0.0, output = 0.0 }  # optional internal chargeback (USD / Mtok); omitted = unpriced,
+#                                        # bounded by the tier's run token cap instead of dollars
+# effort_param = "reasoning_effort"      # send the run tier's effort as this request field
+# extra = { chat_template_kwargs = { enable_thinking = false } }  # extra body fields on every call
+
+[models."qwen3-8b"]
+endpoint = "vllm"
+upstream = "Qwen/Qwen3-8B"
+params_b = 8
+tier = "T3"                         # classify / extract only: never the planner
+
+# Per-stage overrides: a model id for every tier, or per tier, optionally with max_tokens and effort.
+# Stages: plan, read, answer, extract, judge, quick (the chat fast path's one-call answer). Tiers: lite, base, core, pro, default.
+[stages]
+plan = "qwen3-32b"
+read = "qwen3-32b"
+answer = "qwen3-32b"
+quick = "qwen3-32b"
+judge = "qwen3-8b"
+
+[stages.extract]
+default = "qwen3-32b"
+lite = { model = "qwen3-8b", max_tokens = 4000 }

@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# Backup/restore as as_system WITHOUT BYPASSRLS (managed Postgres, docs/security.md section 7), against a running
+# CI or dev stack's postgres container. Shows that:
+#   1. plain `pg_dump` (row_security=off) FAILS on FORCE RLS tables ("query would be affected by row-level
+#      security policy"), so it is expected to fail and is reported, not treated as an error;
+#   2. `pg_dump --enable-row-security` succeeds and, thanks to the system_all policies (migration 0070), dumps
+#      every tenant's rows;
+#   3. `pg_restore` as as_system into a fresh database (owned by as_system, extensions pre-created by the admin,
+#      EXTENSION entries skipped) restores everything: table data is loaded before RLS is enabled, so COPY FROM's
+#      RLS restriction does not apply; row counts per table match the source.
+#
+#   DC="docker compose -p agentsearch-ci4 -f deploy/compose.ci.yaml" scripts/pg-dump-as-system-check
+# The role attribute is flipped for the duration (ALTER ROLE as_system NOBYPASSRLS) and restored afterwards.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+DC=${DC:-docker compose -p agentsearch-ci -f deploy/compose.ci.yaml}
+SCRATCH=as_dump_check
+su() { $DC exec -T postgres psql -U postgres -v ON_ERROR_STOP=1 -At "$@"; }
+log() { echo "pg-dump-as-system-check: $*"; }
+
+HAD=$(su -d agentsearch -c "SELECT rolbypassrls FROM pg_roles WHERE rolname = 'as_system'")
+restore_role() {
+  [ "$HAD" = t ] && su -d postgres -c "ALTER ROLE as_system BYPASSRLS" >/dev/null
+  su -d postgres -c "DROP DATABASE IF EXISTS $SCRATCH WITH (FORCE)" >/dev/null
+  $DC exec -T postgres rm -f /tmp/as_dump_check.dump /tmp/as_dump_check.list
+}
+trap restore_role EXIT
+su -d postgres -c "ALTER ROLE as_system NOBYPASSRLS" >/dev/null
+
+ERR=$(mktemp)
+if $DC exec -T postgres pg_dump -U as_system -d agentsearch -Fc -f /tmp/as_dump_check.dump 2>"$ERR"; then
+  log "plain pg_dump (row_security=off) unexpectedly succeeded"
+else
+  log "plain pg_dump (row_security=off) fails as expected: $(grep -m1 ERROR "$ERR" | cut -c1-120)"
+fi
+rm -f "$ERR"
+
+$DC exec -T postgres pg_dump -U as_system -d agentsearch -Fc --enable-row-security -f /tmp/as_dump_check.dump
+log "pg_dump --enable-row-security as as_system: ok"
+
+su -d postgres -c "DROP DATABASE IF EXISTS $SCRATCH WITH (FORCE)" -c "CREATE DATABASE $SCRATCH OWNER as_system" >/dev/null 2>&1
+# what the managed-Postgres admin does once per database: schema owner + the extensions (vector, pg_textsearch
+# need the admin; pg_trgm is trusted but is created here so the EXTENSION entries can all be skipped)
+su -d "$SCRATCH" -c "ALTER SCHEMA public OWNER TO as_system" >/dev/null
+for ext in $(su -d agentsearch -c "SELECT extname FROM pg_extension WHERE extname <> 'plpgsql'"); do
+  su -d "$SCRATCH" -c "CREATE EXTENSION IF NOT EXISTS \"$ext\"" >/dev/null
+done
+$DC exec -T postgres sh -c "pg_restore -l /tmp/as_dump_check.dump | grep -v ' EXTENSION ' > /tmp/as_dump_check.list"
+$DC exec -T postgres pg_restore -U as_system -d "$SCRATCH" --exit-on-error -L /tmp/as_dump_check.list /tmp/as_dump_check.dump
+log "pg_restore as as_system into $SCRATCH: ok"
+
+counts() {
+  su -d "$1" -F $'\t' <<'SQL'
+SELECT format('SELECT %L, count(*) FROM %I.%I', tablename, schemaname, tablename)
+FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename
+\gexec
+SQL
+}
+if diff <(counts agentsearch) <(counts "$SCRATCH"); then
+  log "row counts match for $(counts agentsearch | wc -l | tr -d ' ') tables ($(counts agentsearch | awk -F'\t' '{s+=$2} END {print s}') rows)"
+  forced=$(su -d "$SCRATCH" -c "SELECT count(*) FROM pg_class WHERE relforcerowsecurity")
+  policies=$(su -d "$SCRATCH" -c "SELECT count(*) FROM pg_policies WHERE policyname = 'system_all'")
+  log "restored database: $forced FORCE RLS tables, $policies system_all policies"
+  [ "$forced" = "$policies" ]
+else
+  log "row counts DIFFER (source vs restored)"; exit 1
+fi

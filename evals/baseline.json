@@ -1,0 +1,32 @@
+{
+ "retrieval": {
+  "fast": {
+   "recall@5": 0.9779411764705882,
+   "recall@10": 0.9852941176470589,
+   "mrr": 0.9705882352941176
+  },
+  "balanced": {
+   "recall@5": 1.0,
+   "recall@10": 1.0,
+   "mrr": 0.9852941176470589
+  },
+  "deep": {
+   "recall@5": 1.0,
+   "recall@10": 1.0,
+   "mrr": 0.9852941176470589
+  }
+ },
+ "answers": {
+  "lite": {
+   "accuracy": 0.9807692307692307,
+   "citation_precision": 0.9393939393939394,
+   "cost_per_run": 0.03501069230769231
+  },
+  "base": {
+   "accuracy": 1.0,
+   "citation_precision": 0.9558823529411765,
+   "cost_per_run": 0.04404023076923077
+  }
+ },
+ "recorded_at": "20261212T125126Z"
+}

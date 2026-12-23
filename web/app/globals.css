@@ -1,0 +1,168 @@
+@import "tailwindcss";
+
+/* Semantic tokens; dark values come from prefers-color-scheme (Tailwind's default `dark:` too). */
+:root {
+  --bg: #ffffff;
+  --surface: #f7f7f8;
+  --raised: #ffffff;
+  --fg: #18181b;
+  --muted: #5f5f6b;
+  --border: #e4e4e7;
+  --accent: #3b5bdb;
+  --accent-fg: #ffffff;
+  --ok: #2b8a3e;
+  --warn: #b35c00;
+  --bad: #c92a2a;
+  --ring: #3b5bdb;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0d0d10;
+    --surface: #16161a;
+    --raised: #1c1c21;
+    --fg: #ececf1;
+    --muted: #a0a0ab;
+    --border: #2a2a31;
+    --accent: #7c95f5;
+    --accent-fg: #0d0d10;
+    --ok: #69db7c;
+    --warn: #ffa94d;
+    --bad: #ff8787;
+    --ring: #7c95f5;
+  }
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --color-accent: var(--accent);
+  --color-accent-fg: var(--accent-fg);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+  --color-bad: var(--bad);
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+html {
+  color-scheme: light dark;
+}
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex items-center gap-1.5 rounded-md border border-border bg-raised px-3 py-1.5 text-sm font-medium text-fg hover:bg-surface disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply border-transparent bg-accent text-accent-fg hover:bg-accent hover:opacity-90;
+  }
+  .btn-danger {
+    @apply text-bad;
+  }
+  .input {
+    @apply w-full rounded-md border border-border bg-raised px-2.5 py-1.5 text-sm text-fg placeholder:text-muted focus-visible:outline-2;
+  }
+  .label {
+    @apply mb-1 block text-xs font-medium text-muted;
+  }
+  .card {
+    @apply rounded-lg border border-border bg-raised;
+  }
+  .chip {
+    @apply inline-flex items-center rounded border border-border bg-surface px-1.5 py-px font-mono text-[11px] text-muted;
+  }
+}
+
+/* Public project site (`/`): an editorial "paper and ink" palette, scoped to .site so the app keeps its tokens. */
+.site {
+  --paper: #fbf9f4;
+  --paper-2: #f3efe5;
+  --ink: #1b1a17;
+  --ink-2: #57534a;
+  --rule: #e2dccd;
+  --mark: #c2410c; /* footnote vermilion */
+  --mark-fg: #ffffff;
+  --code-bg: #1b1a17;
+  --code-fg: #f3efe5;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 16px;
+  line-height: 1.6;
+}
+@media (prefers-color-scheme: dark) {
+  .site {
+    --paper: #14130f;
+    --paper-2: #1d1b16;
+    --ink: #f1ede3;
+    --ink-2: #b1ab9c;
+    --rule: #34312a;
+    --mark: #fb8a4c;
+    --mark-fg: #14130f;
+    --code-bg: #0c0b09;
+    --code-fg: #f1ede3;
+  }
+}
+@theme inline {
+  --color-paper: var(--paper);
+  --color-paper-2: var(--paper-2);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-rule: var(--rule);
+  --color-mark: var(--mark);
+  --color-mark-fg: var(--mark-fg);
+  --color-code-bg: var(--code-bg);
+  --color-code-fg: var(--code-fg);
+  --font-serif: "Iowan Old Style", "Palatino Linotype", Palatino, Charter, "Bitstream Charter", Georgia, serif;
+}
+.site :focus-visible {
+  outline-color: var(--mark);
+}
+.site .fn {
+  @apply ml-0.5 inline-flex h-[1.15em] min-w-[1.15em] -translate-y-[0.45em] items-center justify-center rounded-sm bg-mark px-1 align-baseline font-sans text-[0.62em] leading-none font-semibold text-mark-fg;
+}
+.site .s-btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-md border border-rule px-4 py-2.5 text-[15px] font-medium text-ink transition-colors hover:bg-paper-2;
+}
+.site .s-btn-primary {
+  @apply border-transparent bg-ink text-paper hover:bg-ink hover:opacity-90;
+}
+
+/* Rendered answer Markdown (components/Citations.tsx). */
+.md > :first-child { margin-top: 0; }
+.md > :last-child { margin-bottom: 0; }
+.md p, .md ul, .md ol, .md pre, .md blockquote, .md table { margin: 0.5rem 0; }
+.md ul { list-style: disc; padding-left: 1.25rem; }
+.md ol { list-style: decimal; padding-left: 1.4rem; }
+.md li { margin: 0.15rem 0; }
+.md li > ul, .md li > ol { margin: 0.15rem 0; }
+.md li > ul { list-style: circle; }
+.md strong { font-weight: 600; }
+.md h1, .md h2, .md h3, .md h4 { font-weight: 600; margin: 0.9rem 0 0.35rem; }
+.md h1 { font-size: 1.15rem; }
+.md h2 { font-size: 1.05rem; }
+.md h3, .md h4 { font-size: 1rem; }
+.md code { font-family: var(--font-mono); font-size: 0.9em; background: var(--surface); border-radius: 0.25rem; padding: 0 0.25rem; }
+.md pre { background: var(--surface); border: 1px solid var(--border); border-radius: 0.375rem; padding: 0.5rem 0.75rem; overflow-x: auto; }
+.md pre code { background: none; padding: 0; }
+.md blockquote { border-left: 2px solid var(--border); padding-left: 0.75rem; color: var(--muted); }
+.md table { border-collapse: collapse; display: block; overflow-x: auto; }
+.md th, .md td { border: 1px solid var(--border); padding: 0.25rem 0.5rem; text-align: left; }
+.md hr { border-color: var(--border); margin: 0.75rem 0; }

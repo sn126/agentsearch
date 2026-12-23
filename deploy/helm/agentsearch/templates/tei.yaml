@@ -1,0 +1,109 @@
+{{- /* TEI servers: embed (bge-small), rerank-fast (MiniLM), optional rerank (bge-reranker-base). CPU or GPU image. */}}
+{{- $root := . -}}
+{{- $t := .Values.tei -}}
+{{- $servers := dict "tei-embed" $t.embed "tei-rerank-fast" $t.rerankFast "tei-rerank" $t.rerank -}}
+{{- range $name := list "tei-embed" "tei-rerank-fast" "tei-rerank" }}
+{{- $s := get $servers $name }}
+{{- if $s.enabled }}
+{{- $ctx := dict "root" $root "name" $name }}
+{{- $gpu := eq $t.variant "gpu" }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "agentsearch.component" $ctx }}
+  labels: {{- include "agentsearch.labels" $ctx | nindent 4 }}
+spec:
+  replicas: {{ $s.replicas }}
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels: {{- include "agentsearch.selectorLabels" $ctx | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "agentsearch.podLabels" $ctx | nindent 8 }}
+        agentsearch.sn126.com/tei: "true"
+    spec:
+      {{- include "agentsearch.podCommon" $root | nindent 6 }}
+      {{- if $gpu }}
+      {{- with $t.gpu.nodeSelector }}
+      nodeSelector: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $t.gpu.tolerations }}
+      tolerations: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- end }}
+      securityContext:
+        {{- toYaml $root.Values.podSecurityContext | nindent 8 }}
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+      {{- if eq $t.modelSource "image" }}
+      initContainers:
+        # Weights come from the models image of the offline bundle: nothing is downloaded.
+        - name: model
+          image: {{ include "agentsearch.image" (dict "root" $root "img" $root.Values.image.models) }}
+          imagePullPolicy: {{ $root.Values.image.pullPolicy }}
+          command: ["cp", "-R", "/models/{{ $s.dir }}", "/model/"]
+          securityContext: {{- toYaml $root.Values.containerSecurityContext | nindent 12 }}
+          resources: {requests: {cpu: 10m, memory: 32Mi}, limits: {memory: 128Mi}}
+          volumeMounts: [{name: model, mountPath: /model}]
+      {{- end }}
+      containers:
+        - name: tei
+          image: {{ include "agentsearch.image" (dict "root" $root "img" (get $t.images $t.variant)) }}
+          imagePullPolicy: {{ $root.Values.image.pullPolicy }}
+          args:
+            - --model-id
+            - {{ ternary (printf "/model/%s" $s.dir) $s.model (eq $t.modelSource "image") | quote }}
+            - --port
+            - "8080"
+            {{- range $s.args }}
+            - {{ . | quote }}
+            {{- end }}
+          env:
+            - {name: HUGGINGFACE_HUB_CACHE, value: /data}
+            - {name: HOME, value: /tmp}
+            {{- if eq $t.modelSource "image" }}
+            - {name: HF_HUB_OFFLINE, value: "1"}
+            {{- end }}
+          securityContext: {{- toYaml $root.Values.containerSecurityContext | nindent 12 }}
+          resources:
+            {{- if $gpu }}
+            {{- toYaml (mergeOverwrite (deepCopy $s.resources) $t.gpu.resources) | nindent 12 }}
+            {{- else }}
+            {{- toYaml $s.resources | nindent 12 }}
+            {{- end }}
+          ports: [{name: http, containerPort: 8080}]
+          startupProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 5
+            failureThreshold: 120
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 3
+          volumeMounts:
+            - {name: model, mountPath: /model}
+            - {name: data, mountPath: /data}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - {name: model, emptyDir: {sizeLimit: 4Gi}}
+        - {name: data, emptyDir: {sizeLimit: 4Gi}}
+        - {name: tmp, emptyDir: {sizeLimit: 256Mi}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "agentsearch.component" $ctx }}
+  labels: {{- include "agentsearch.labels" $ctx | nindent 4 }}
+spec:
+  selector: {{- include "agentsearch.selectorLabels" $ctx | nindent 4 }}
+  ports: [{name: http, port: 8080, targetPort: http}]
+{{- end }}
+{{- end }}

@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Smoke test of a deployment under a path prefix: builds the web image with
+# AS_WEB_BASE_PATH=/agentsearch, runs it with the API behind a proxy that applies the routing rules of docs/operations.md, and
+# checks pages, assets, API links, cookies and sign-in. Not part of the default scripts/ci run (it builds an image).
+#   scripts/smoke-base-path            needs Docker and uv; starts its own Postgres and Valkey, removes them on exit
+#   SMOKE_SLOT=4 (1-5)                 CI slot for the infrastructure ports (deploy/compose.ci.yaml)
+#   SMOKE_HOLD=1                       keep it running afterwards for a look in a browser; Ctrl-C ends it
+set -euo pipefail
+cd "$(dirname "$0")/.."
+ROOT=$PWD
+export CI_SLOT=${SMOKE_SLOT:-4}
+P=$CI_SLOT; PROJ=agentsearch-smoke$P; WEB_NAME=$PROJ-web
+PROXY_PORT=${P}8300 API_PORT=${P}8180 WEB_PORT=${P}8120
+DC="docker compose -p $PROJ -f deploy/compose.ci.yaml"
+WORK=$(mktemp -d); PIDS=()
+cleanup() {
+  cd "$ROOT"  # the compose file path is relative, and the script changes directory below
+  for p in ${PIDS[@]+"${PIDS[@]}"}; do kill "$p" 2>/dev/null || true; done
+  docker rm -f "$WEB_NAME" >/dev/null 2>&1 || true
+  $DC down -v --remove-orphans >/dev/null 2>&1 || true
+  rm -rf "$WORK"
+}
+trap cleanup EXIT
+echo "== web image with AS_WEB_BASE_PATH=/agentsearch"
+docker build -q -f deploy/prod/web.Dockerfile --build-arg AS_WEB_BASE_PATH=/agentsearch -t agentsearch-web:smoke .
+docker run -d --name "$WEB_NAME" -p "127.0.0.1:$WEB_PORT:3000" agentsearch-web:smoke >/dev/null
+echo "== Postgres and Valkey"
+$DC build -q postgres
+$DC up -d --wait --wait-timeout 180 postgres valkey
+export AS_DATABASE_URL=postgresql://as_app:as_app@localhost:${P}5433/agentsearch
+export AS_SYSTEM_DATABASE_URL=postgresql://as_system:as_system@localhost:${P}5433/agentsearch
+export AS_VALKEY_URL=redis://localhost:${P}6380/0 AS_INDEX_BACKENDS=postgres AS_LLM_PROVIDER=fake
+export AS_OBJECT_STORE_DIR=$WORK/objects AS_FILES_BASE_DIR=$WORK/sources AS_API_HOST=127.0.0.1 AS_API_PORT=$API_PORT
+export AS_PUBLIC_URL=http://localhost:$PROXY_PORT/agentsearch
+export AS_OAUTH_GOOGLE_CLIENT_ID=smoke.apps.googleusercontent.com AS_OAUTH_GOOGLE_CLIENT_SECRET=smoke
+unset ANTHROPIC_API_KEY AS_PUBLIC_API_URL AS_WEB_URL AS_CORS_ORIGINS
+cd backend
+uv run python -m agentsearch.cli migrate | tail -1
+uv run python -m agentsearch.cli bootstrap --tenant smoke --user boss@smoke.test > "$WORK/key.txt"
+uv run python -m agentsearch.api > "$WORK/api.log" 2>&1 & PIDS+=($!)
+uv run python ../scripts/smoke_base_path.py proxy "$PROXY_PORT" "$API_PORT" "$WEB_PORT" 2> "$WORK/proxy.log" & PIDS+=($!)
+uv run python ../scripts/smoke_base_path.py check "$AS_PUBLIC_URL" "$WORK/key.txt" || { tail -20 "$WORK/api.log"; exit 1; }
+if [ -n "${SMOKE_HOLD:-}" ]; then echo "running at $AS_PUBLIC_URL (key: $WORK/key.txt)"; wait; fi

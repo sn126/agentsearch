@@ -1,0 +1,80 @@
+{{- $ctx := dict "root" . "name" "web" -}}
+{{- $v := .Values.web -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "agentsearch.component" $ctx }}
+  labels: {{- include "agentsearch.labels" $ctx | nindent 4 }}
+spec:
+  {{- if not $v.autoscaling.enabled }}
+  replicas: {{ $v.replicas }}
+  {{- end }}
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels: {{- include "agentsearch.selectorLabels" $ctx | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "agentsearch.podLabels" $ctx | nindent 8 }}
+      {{- with .Values.podAnnotations }}
+      annotations: {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      {{- include "agentsearch.podCommon" . | nindent 6 }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+      containers:
+        - name: web
+          image: {{ include "agentsearch.image" (dict "root" . "img" .Values.image.web) }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          env:
+            - {name: HOSTNAME, value: "0.0.0.0"}
+            - {name: PORT, value: "3000"}
+            - {name: AS_WEB_HSTS, value: {{ ternary "1" "0" (hasPrefix "https://" .Values.publicUrl) | quote }}}
+          securityContext: {{- toYaml .Values.containerSecurityContext | nindent 12 }}
+          resources: {{- toYaml $v.resources | nindent 12 }}
+          ports: [{name: http, containerPort: 3000}]
+          startupProbe:
+            tcpSocket: {port: http}
+            periodSeconds: 3
+            failureThreshold: 40
+          readinessProbe:
+            httpGet: {path: {{ include "agentsearch.basePath" . }}/signin, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            tcpSocket: {port: http}
+            periodSeconds: 30
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+            - {name: next-cache, mountPath: /app/.next/cache}
+      volumes:
+        - {name: tmp, emptyDir: {sizeLimit: 256Mi}}
+        - {name: next-cache, emptyDir: {sizeLimit: 512Mi}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "agentsearch.component" $ctx }}
+  labels: {{- include "agentsearch.labels" $ctx | nindent 4 }}
+spec:
+  type: {{ .Values.service.type }}
+  selector: {{- include "agentsearch.selectorLabels" $ctx | nindent 4 }}
+  ports: [{name: http, port: 3000, targetPort: http}]
+{{- if $v.autoscaling.enabled }}
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ include "agentsearch.component" $ctx }}
+  labels: {{- include "agentsearch.labels" $ctx | nindent 4 }}
+spec:
+  scaleTargetRef: {apiVersion: apps/v1, kind: Deployment, name: {{ include "agentsearch.component" $ctx }}}
+  minReplicas: {{ $v.autoscaling.minReplicas }}
+  maxReplicas: {{ $v.autoscaling.maxReplicas }}
+  metrics:
+    - type: Resource
+      resource: {name: cpu, target: {type: Utilization, averageUtilization: {{ $v.autoscaling.targetCPUUtilizationPercentage }}}}
+{{- end }}

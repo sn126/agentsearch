@@ -1,0 +1,24 @@
+agentsearch {{ .Chart.AppVersion }} (chart {{ .Chart.Version }}) is installed as release {{ .Release.Name }}.
+
+Check the rollout:
+  kubectl -n {{ .Release.Namespace }} get pods -l app.kubernetes.io/instance={{ .Release.Name }}
+
+First workspace and admin key (printed once; store it in your vault):
+  kubectl -n {{ .Release.Namespace }} exec deploy/{{ include "agentsearch.component" (dict "root" . "name" "api") }} -- \
+    python -m agentsearch.cli bootstrap --tenant <workspace> --user <admin-email>
+
+Model routing and a probe of the configured models:
+  kubectl -n {{ .Release.Namespace }} exec deploy/{{ include "agentsearch.component" (dict "root" . "name" "gateway") }} -- python -m agentsearch.cli model routes
+{{- if not .Values.kek.existingSecret }}
+{{- if hasPrefix "local://" .Values.kek.uri }}
+
+WARNING: kek.existingSecret is empty. Stored connector and SSO secrets cannot be encrypted until you create the
+KEK Secret and set kek.existingSecret (docs/install.md, "Key-encryption key").
+{{- end }}
+{{- end }}
+{{- if .Values.secrets.create }}
+
+WARNING: secrets.create is on: the Secret was rendered from values. Use secrets.existingSecret in production.
+{{- end }}
+
+Backups: docs/operations.md, "Backup and restore (Kubernetes)". Back up the KEK Secret separately from database dumps.

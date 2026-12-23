@@ -1,0 +1,202 @@
+{
+ "model": "claude-opus-5-5",
+ "provider": "anthropic",
+ "source": "synthetic: Anthropic Messages responses written to the documented shape (no paid call was made)",
+ "responses": {
+  "text": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "id": "msg_01Fx0001",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-opus-5-5",
+    "content": [
+     {
+      "type": "text",
+      "text": "pong"
+     }
+    ],
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "stop_details": null,
+    "usage": {
+     "input_tokens": 40,
+     "output_tokens": 12,
+     "cache_creation_input_tokens": 0,
+     "cache_read_input_tokens": 0,
+     "service_tier": "standard"
+    }
+   }
+  },
+  "tool": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "id": "msg_01Fx0002",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-opus-5-5",
+    "content": [
+     {
+      "type": "thinking",
+      "thinking": "",
+      "signature": "EqQBCkYIBxgCKkA-synthetic"
+     },
+     {
+      "type": "tool_use",
+      "id": "toolu_01A",
+      "name": "get_weather",
+      "input": {
+       "city": "Paris"
+      }
+     }
+    ],
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "stop_details": null,
+    "usage": {
+     "input_tokens": 40,
+     "output_tokens": 12,
+     "cache_creation_input_tokens": 0,
+     "cache_read_input_tokens": 0,
+     "service_tier": "standard"
+    }
+   }
+  },
+  "tool_result": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "id": "msg_01Fx0003",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-opus-5-5",
+    "content": [
+     {
+      "type": "text",
+      "text": "It is 17 °C in Paris right now, with light rain."
+     }
+    ],
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "stop_details": null,
+    "usage": {
+     "input_tokens": 40,
+     "output_tokens": 12,
+     "cache_creation_input_tokens": 0,
+     "cache_read_input_tokens": 0,
+     "service_tier": "standard"
+    }
+   }
+  },
+  "parallel": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "id": "msg_01Fx0004",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-opus-5-5",
+    "content": [
+     {
+      "type": "thinking",
+      "thinking": "",
+      "signature": "EqQBCkYIBxgCKkA-synthetic"
+     },
+     {
+      "type": "tool_use",
+      "id": "toolu_01B",
+      "name": "get_weather",
+      "input": {
+       "city": "Paris"
+      }
+     },
+     {
+      "type": "tool_use",
+      "id": "toolu_01C",
+      "name": "get_weather",
+      "input": {
+       "city": "Tokyo"
+      }
+     }
+    ],
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "stop_details": null,
+    "usage": {
+     "input_tokens": 40,
+     "output_tokens": 12,
+     "cache_creation_input_tokens": 0,
+     "cache_read_input_tokens": 0,
+     "service_tier": "standard"
+    }
+   }
+  },
+  "agent": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "id": "msg_01Fx0005",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-opus-5-5",
+    "content": [
+     {
+      "type": "thinking",
+      "thinking": "",
+      "signature": "EqQBCkYIBxgCKkA-synthetic"
+     },
+     {
+      "type": "tool_use",
+      "id": "toolu_01D",
+      "name": "search",
+      "input": {
+       "objective": "Find the refund policy that applies to enterprise customers",
+       "queries": [
+        "enterprise refund policy",
+        "refund terms enterprise customers"
+       ]
+      }
+     }
+    ],
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "stop_details": null,
+    "usage": {
+     "input_tokens": 40,
+     "output_tokens": 12,
+     "cache_creation_input_tokens": 0,
+     "cache_read_input_tokens": 0,
+     "service_tier": "standard"
+    }
+   }
+  },
+  "structured": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "id": "msg_01Fx0006",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-opus-5-5",
+    "content": [
+     {
+      "type": "text",
+      "text": "{\"doc_type\": \"invoice\", \"number\": \"INV-1042\", \"amount\": 1250.0, \"currency\": \"EUR\", \"parties\": [\"Acme GmbH\", \"Globex Ltd\"]}"
+     }
+    ],
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "stop_details": null,
+    "usage": {
+     "input_tokens": 40,
+     "output_tokens": 12,
+     "cache_creation_input_tokens": 0,
+     "cache_read_input_tokens": 0,
+     "service_tier": "standard"
+    }
+   }
+  }
+ }
+}

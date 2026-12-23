@@ -1,0 +1,16 @@
+apiVersion: v2
+name: agentsearch
+description: >-
+  agentsearch: permission-aware enterprise search and answers, self-hosted. Renders the same roles
+  as deploy/prod/compose.yaml: web, api, LLM gateway, task worker, projector, TEI embed/rerank, and optionally
+  bundled Postgres, Valkey and OpenSearch.
+type: application
+# version: the chart's own version, bumped on every chart change. appVersion: the backend/web image tag used when
+# image.tag is empty (the offline bundle builder sets both).
+version: 0.1.0
+appVersion: "0.1.0"
+kubeVersion: ">=1.29.0-0"
+keywords: [search, rag, permissions, self-hosted, air-gapped]
+annotations:
+  # Install guide: docs/install.md. Offline bundle: deploy/bundle/. Backup and restore: docs/operations.md.
+  licence: Apache-2.0

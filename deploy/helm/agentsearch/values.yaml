@@ -1,0 +1,300 @@
+# agentsearch Helm chart: default values. Install guide: docs/install.md.
+# Profiles layered on top of this file:
+#   values-microsoft.yaml  AKS + Azure Database for PostgreSQL Flexible Server + Azure OpenAI (+ Key Vault KEK)
+#   values-airgap.yaml     no egress at all: local models only, weights from the offline bundle
+# Secrets never go in values files for production: point secrets.existingSecret (and kek.existingSecret) at
+# Secrets you create, or let External Secrets create them (secrets.externalSecret).
+
+nameOverride: ""
+fullnameOverride: ""
+
+global:
+  # Registry prefix for EVERY image (ours and third-party), e.g. "registry.corp.example/agentsearch". The
+  # repository's own registry host (ghcr.io, docker.io) is replaced, its path kept: "ghcr.io/huggingface/x" becomes
+  # "<imageRegistry>/huggingface/x", which is where `hauler store copy` puts it (deploy/bundle/README.md).
+  imageRegistry: ""
+  imagePullSecrets: []   # [{name: regcred}]
+  storageClass: ""       # default for every PVC below; "" = the cluster default
+
+# Our images (one backend image runs api, gateway, worker, projector and the migration job by command).
+image:
+  backend: {repository: agentsearch-backend, tag: "", digest: ""}
+  web: {repository: agentsearch-web, tag: "", digest: ""}
+  # Model weights as an OCI image (deploy/bundle/models.Dockerfile): TEI pods copy them from it at start.
+  models: {repository: agentsearch-models, tag: "", digest: ""}
+  pullPolicy: IfNotPresent
+
+# ------------------------------------------------------------------------------------------------- application
+# Where browsers reach the product: one origin for web and API (the ingress splits by path). Sets the OIDC
+# redirect base (<publicUrl>/v1/auth/oidc/callback), the cookie Secure flag and HSTS when https.
+# It may carry a path (https://intranet.example.com/agentsearch): ingress paths, probes and cookies follow it, and
+# image.web must then be an image built with --build-arg AS_WEB_BASE_PATH=/agentsearch (deploy/prod/web.Dockerfile).
+publicUrl: "https://agentsearch.example.com"
+corsOrigins: ""          # comma-separated; empty = publicUrl
+
+config:
+  llmProvider: anthropic # anthropic (= routed: real endpoints per the models file or preset) | fake (tests)
+  modelPreset: t1        # t1 | t1-opus | t2 (docs: deploy/models.example.toml)
+  localModelsOnly: false # fail closed: every stage must route to an endpoint marked local; web tools refused
+  signupMode: closed     # closed | invite
+  searchBackend: postgres
+  rerankProfile: default # default | cpu (fewer candidates; MiniLM for deep chunks and extract)
+  workerQueues: "agent:16,ingest:2,system:2"
+  facts: {enabled: true, llm: false}
+  otlpEndpoint: ""       # e.g. http://otel-collector.observability:4318 (allow it in networkPolicy.egress.extra)
+  alertWebhookUrl: ""
+  # Any other AS_* setting (backend/src/agentsearch/config.py), as plain strings. Not for secrets.
+  extraEnv: {}
+  # Models file (TOML, deploy/models.example.toml): endpoints, model descriptors, per-stage overrides. Mounted at
+  # /etc/agentsearch/models.toml and set as AS_MODELS_FILE when non-empty. API keys are named by env var
+  # (api_key_env) and come from secrets.gatewayKeys.
+  modelsToml: ""
+
+# ---------------------------------------------------------------------------------------------------- secrets
+secrets:
+  # Name of an existing Secret holding the keys listed below. Recommended. Created by you, External Secrets, the
+  # Secrets Store CSI driver's secretObjects, or sealed-secrets.
+  existingSecret: ""
+  # Evaluation only: create the Secret from `values` (rendered as a pre-install/pre-upgrade hook so the migration
+  # job can read it; it survives `helm uninstall`). Never commit real values.
+  create: false
+  values: {}
+  #   AS_GATEWAY_INTERNAL_TOKEN: <openssl rand -hex 32>   (required)
+  #   AS_ADMIN_TOKEN: <openssl rand -hex 32>              (operator API; unset = /v1/operator/* 404)
+  #   AS_PG_APP_PASSWORD / AS_PG_SYSTEM_PASSWORD          (hex: they go into connection URLs)
+  #   AS_PG_SUPERUSER_PASSWORD                            (bundled Postgres only)
+  #   AS_DATABASE_URL / AS_SYSTEM_DATABASE_URL            (only with database.external.urlsFromSecret)
+  #   ANTHROPIC_API_KEY / AZURE_OPENAI_API_KEY / ...      (gateway only; see gatewayKeys)
+  # External Secrets Operator (external-secrets.io/v1): render an ExternalSecret that fills existingSecret's name
+  # (or "<release>-agentsearch") from your SecretStore (Azure Key Vault, AWS SM, Vault, ...).
+  externalSecret:
+    enabled: false
+    apiVersion: external-secrets.io/v1
+    refreshInterval: 1h
+    secretStoreRef: {kind: ClusterSecretStore, name: ""}
+    # secret key -> remote key, e.g. {AS_GATEWAY_INTERNAL_TOKEN: agentsearch-gateway-token}
+    data: {}
+  # Keys only the LLM gateway receives (the only pod that talks to model providers). Missing keys are skipped.
+  gatewayKeys: [ANTHROPIC_API_KEY, AZURE_OPENAI_API_KEY, OPENAI_COMPAT_API_KEY, VLLM_API_KEY]
+  # Extra optional keys for api + worker (connector OAuth clients, legacy Fernet key, SIEM tokens ...).
+  appKeys: [AS_SECRET_KEY, AS_OAUTH_GOOGLE_CLIENT_ID, AS_OAUTH_GOOGLE_CLIENT_SECRET]
+
+# Envelope encryption key (docs/security.md §1). Either a local Tink keyset file (core) or a KMS URI (ee plugins).
+kek:
+  # local://default: the keyset comes from this Secret (key `kek.json`), mounted read-only at
+  # /run/secrets/agentsearch/kek.json. Create it ONCE: `agentsearch keys kek-generate --out kek.json`, then
+  # `kubectl create secret generic <name> --from-file=kek.json`. Back it up separately from database dumps.
+  uri: local://default
+  existingSecret: ""
+  key: kek.json
+  previousUris: ""       # comma-separated KEKs still accepted for unwrap during a migration (AS_KMS_PREVIOUS_KEK_URIS)
+  # KMS credentials (e.g. AZURE_TENANT_ID, AZURE_CLIENT_ID, AZURE_CLIENT_SECRET) read from secrets.existingSecret
+  # into api, worker and the migration job. Missing keys are skipped.
+  credentialKeys: []
+
+# ---------------------------------------------------------------------------------------------------- database
+database:
+  name: agentsearch
+  appUser: as_app        # RLS-bound application role
+  systemUser: as_system  # owner of the schema (migrations, system jobs; BYPASSRLS)
+  # TLS to Postgres (AS_PG_SSLMODE): require | verify-ca | verify-full. CA bundle from a ConfigMap (key ca.crt).
+  sslmode: ""
+  caConfigMap: ""
+  bundled:
+    # Bundled Postgres 17 + pgvector + pg_textsearch (deploy/postgres). For pilots; production uses managed
+    # Postgres (database.external) with its own HA, backups and encryption at rest.
+    enabled: true
+    image: {repository: agentsearch-postgres, tag: "17", digest: ""}
+    args: ["-c", "max_connections=200", "-c", "shared_buffers=128MB", "-c", "shared_preload_libraries=pg_textsearch"]
+    persistence: {size: 20Gi, storageClass: "", existingClaim: ""}
+    resources:
+      requests: {cpu: 250m, memory: 512Mi}
+      limits: {memory: 1Gi}
+  external:
+    # Managed Postgres >= 17 (Azure Flexible Server, RDS/Aurora, Cloud SQL/AlloyDB). Before the first install an
+    # admin creates the roles, the database and `CREATE EXTENSION vector` (docs/install.md "External Postgres";
+    # Azure: allow-list VECTOR in azure.extensions). pg_textsearch is used when present, else tsvector (detected).
+    host: ""
+    port: 5432
+    # true: AS_DATABASE_URL and AS_SYSTEM_DATABASE_URL come whole from secrets.existingSecret (use when user names
+    # or passwords need URL-encoding). false: built from host/port/users and AS_PG_*_PASSWORD (hex passwords).
+    urlsFromSecret: false
+    # Egress for NetworkPolicy: CIDRs of the server (private endpoint) on `port`.
+    cidrs: []
+
+valkey:
+  # Run event streams, SSO state, rate counters; no persistence. external.url (with rediss:// + caFile) instead.
+  bundled: true
+  image: {repository: valkey/valkey, tag: "8.1", digest: ""}
+  external: {url: "", caConfigMap: ""}
+  resources:
+    requests: {cpu: 50m, memory: 64Mi}
+    limits: {memory: 256Mi}
+
+opensearch:
+  # Optional chunk index (scale profile, docs/chunk-index.md). Derived data: rebuilt from Postgres.
+  enabled: false
+  image: {repository: opensearchproject/opensearch, tag: "3.3.0", digest: ""}
+  external: {url: ""}   # use an existing cluster instead (https + AS_TLS_CA_FILE via config.extraEnv)
+  javaOpts: "-Xms640m -Xmx640m"
+  persistence: {size: 20Gi, storageClass: ""}
+  resources:
+    requests: {cpu: 250m, memory: 1Gi}
+    limits: {memory: 1536Mi}
+
+# Shared data volume of api and worker: /var/lib/agentsearch/{objects,sources}. objects = staged connector sync
+# batches (and raw copies, off by default); sources = files-connector folders (<sources>/<workspace>/...).
+# More than one node running api/worker pods needs ReadWriteMany (Azure Files: azurefile-csi).
+persistence:
+  enabled: true
+  existingClaim: ""
+  storageClass: ""
+  accessModes: [ReadWriteOnce]
+  size: 10Gi
+
+# ------------------------------------------------------------------------------------------------- inference
+tei:
+  variant: cpu           # cpu | gpu
+  images:
+    cpu: {repository: ghcr.io/huggingface/text-embeddings-inference, tag: cpu-1.9, digest: ""}
+    # Ampere 80 (A100/H100). L4/A10 (Ada/Ampere 86): tag 86-1.9; T4: turing-1.9.
+    gpu: {repository: ghcr.io/huggingface/text-embeddings-inference, tag: "1.9", digest: ""}
+  # image: weights copied from image.models (offline bundle; nothing downloaded). hub: TEI downloads from
+  # huggingface.co at start (needs egress: networkPolicy.egress.extra.tei).
+  modelSource: image
+  gpu:
+    resources: {limits: {nvidia.com/gpu: 1}}
+    nodeSelector: {}
+    tolerations: []
+  embed:
+    enabled: true
+    model: BAAI/bge-small-en-v1.5
+    dir: bge-small-en-v1.5
+    args: ["--max-client-batch-size", "64"]
+    replicas: 1
+    resources:
+      requests: {cpu: 500m, memory: 512Mi}
+      limits: {memory: 768Mi}
+  rerankFast:
+    enabled: true
+    model: cross-encoder/ms-marco-MiniLM-L-6-v2
+    dir: ms-marco-MiniLM-L-6-v2
+    args: ["--max-client-batch-size", "128"]
+    replicas: 1
+    resources:
+      requests: {cpu: 500m, memory: 384Mi}
+      limits: {memory: 640Mi}
+  # bge-reranker-base (1.1 GB): optional, better on GPU. Disabled: the reranker URL points at rerankFast.
+  rerank:
+    enabled: false
+    model: BAAI/bge-reranker-base
+    dir: bge-reranker-base
+    args: ["--max-client-batch-size", "128"]
+    replicas: 1
+    resources:
+      requests: {cpu: 1000m, memory: 1536Mi}
+      limits: {memory: 2Gi}
+
+# -------------------------------------------------------------------------------------------------- workloads
+api:
+  replicas: 2
+  resources:
+    requests: {cpu: 250m, memory: 384Mi}
+    limits: {memory: 768Mi}
+  autoscaling: {enabled: false, minReplicas: 2, maxReplicas: 6, targetCPUUtilizationPercentage: 70}
+
+gateway:
+  replicas: 1
+  resources:
+    requests: {cpu: 100m, memory: 192Mi}
+    limits: {memory: 384Mi}
+
+worker:
+  replicas: 1
+  resources:
+    requests: {cpu: 500m, memory: 512Mi}
+    limits: {memory: 1Gi}
+  # Running tasks get 20 s after SIGTERM, then are handed back (runbook "Background work").
+  terminationGracePeriodSeconds: 40
+
+projector:
+  replicas: 1
+  resources:
+    requests: {cpu: 100m, memory: 192Mi}
+    limits: {memory: 384Mi}
+
+web:
+  replicas: 2
+  resources:
+    requests: {cpu: 100m, memory: 192Mi}
+    limits: {memory: 384Mi}
+  autoscaling: {enabled: false, minReplicas: 2, maxReplicas: 6, targetCPUUtilizationPercentage: 70}
+
+migrations:
+  # Helm hook Job running `agentsearch migrate` before install/upgrade (after install with bundled Postgres,
+  # which does not exist yet at pre-install). App pods wait in an init container until every migration in their
+  # image is applied, so a rolling upgrade never runs new code on an old schema.
+  enabled: true
+  backoffLimit: 6
+  activeDeadlineSeconds: 900
+  ttlSecondsAfterFinished: 86400
+  resources:
+    requests: {cpu: 100m, memory: 192Mi}
+    limits: {memory: 512Mi}
+
+# -------------------------------------------------------------------------------------------------- exposure
+service:
+  type: ClusterIP
+
+ingress:
+  enabled: false
+  className: ""          # AKS app routing: webapprouting.kubernetes.azure.com
+  annotations: {}
+  host: agentsearch.example.com
+  tls: {secretName: ""}  # TLS terminates at the ingress; the cookie is Secure when publicUrl is https
+
+# ------------------------------------------------------------------------------------------------- isolation
+networkPolicy:
+  enabled: true
+  # Every pod of the release: deny all ingress and egress, then allow only what is listed. Pods of the release
+  # may reach each other only on the ports each service exposes, from the components that use it.
+  dns:
+    # Where cluster DNS runs. k3s/AKS/EKS/GKE: kube-system, k8s-app=kube-dns.
+    namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}
+    podSelector: {matchLabels: {k8s-app: kube-dns}}
+  # Who may reach web and api (the ingress controller). Empty = any source in or outside the cluster on those
+  # ports only. Example (AKS app routing): [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: app-routing-system}}}]
+  ingressFrom: []
+  egress:
+    # Model endpoints, gateway only (Azure OpenAI private endpoint, in-cluster vLLM, Anthropic/Bedrock CIDRs).
+    # Each item is a NetworkPolicyEgressRule: {to: [...], ports: [...]}.
+    modelEndpoints: []
+    # Extra rules per component: api (IdP JWKS/token endpoints, KMS), worker (connector sources such as Graph or
+    # SMB, KMS, IdP directory pulls, SIEM, alert webhook), gateway, projector, tei (hub downloads), migrate.
+    extra:
+      api: []
+      worker: []
+      gateway: []
+      projector: []
+      tei: []
+      migrate: []
+
+podSecurityContext:
+  runAsNonRoot: true
+  seccompProfile: {type: RuntimeDefault}
+
+containerSecurityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities: {drop: [ALL]}
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+
+podAnnotations: {}
+podLabels: {}
+nodeSelector: {}
+tolerations: []
+affinity: {}

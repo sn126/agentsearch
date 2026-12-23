@@ -1,0 +1,68 @@
+[project]
+name = "agentsearch"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "fastapi>=0.115",
+  "uvicorn[standard]>=0.30",
+  "pydantic>=2.8",
+  "pydantic-settings>=2.4",
+  "psycopg[binary,pool]>=3.2",
+  "opensearch-py>=2.7",
+  "redis>=5.0",
+  "httpx>=0.27",
+  "anthropic",
+  "sse-starlette>=2.1",
+  "honcho>=2.0",
+  "jsonschema>=4.23",
+  "aiohttp>=3.14.5",
+  "pyjwt[crypto]>=2.9",
+  "cryptography>=43",
+  "opentelemetry-api==1.46.1",
+  "opentelemetry-sdk==1.46.1",
+  "opentelemetry-exporter-otlp-proto-http==1.46.1",
+  "tink>=1.10",
+]
+
+[dependency-groups]
+dev = ["pytest>=8", "pytest-asyncio>=0.24", "ruff>=0.6", "respx>=0.21"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/agentsearch"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+testpaths = ["tests"]
+markers = [
+    "integration: needs compose infra",
+    "e2e: needs all services running (make dev)",
+    "live_llm: needs a real model (network, key); excluded by default, run with --live-llm or AS_TEST_LIVE_LLM=1",
+    "live_openai_compat: needs a local OpenAI-compatible model server (Ollama qwen3.8:27b at localhost:11434); excluded by default, run with --live-openai-compat or AS_TEST_LIVE_OPENAI_COMPAT=1",
+]
+
+[tool.ruff]
+line-length = 110
+
+[tool.ruff.lint]
+# Explicit rule set (not the ruff default, which changes between versions): pycodestyle errors, pyflakes,
+# bugbear, import sorting, async-blocking checks, and unused noqa directives. No formatter rules: `ruff format` is not used.
+select = ["E4", "E7", "E9", "F", "B", "I", "ASYNC", "RUF100"]
+ignore = [
+    "B008",  # FastAPI idiom: `Depends(...)` / `Query(...)` in parameter defaults (100 hits, all intentional)
+    "B905",  # zip() without strict=: ~20 hits, style only; adding strict= could turn tolerated length mismatches into errors
+    "E731",  # lambda assignment: style only
+    "ASYNC109",  # `timeout` parameter on async def: our own explicit-timeout API shape, wrapped with asyncio.timeout
+    "ASYNC110",  # sleep-poll loops in tests/helpers: deliberate, no Event available
+    "ASYNC240",  # blocking pathlib in async eval/CLI scripts: run-once tools, not the server request path
+]
+
+[tool.ruff.lint.per-file-ignores]
+# pytest fixtures are imported from conftest/helpers and requested by parameter name, which F811 reports as a redefinition
+# tests may block the event loop (open / subprocess) in small helper steps
+"tests/**/*.py" = ["F811", "ASYNC220", "ASYNC230"]

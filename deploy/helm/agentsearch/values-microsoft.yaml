@@ -1,0 +1,98 @@
+# Microsoft-stack profile: AKS + Azure Database for PostgreSQL Flexible
+# Server + Azure OpenAI + Azure Key Vault KEK, behind the AKS application routing add-on.
+#   helm install as deploy/helm/agentsearch -f deploy/helm/agentsearch/values-microsoft.yaml -f my-values.yaml
+# Replace every <...>. Prerequisites (docs/install.md, "Microsoft profile"): the Postgres server, its roles and the
+# vector extension; the agentsearch Secret; the Key Vault key and its service principal; the Azure OpenAI
+# deployment reachable through a private endpoint.
+
+publicUrl: https://<search.corp.example>
+
+global:
+  imageRegistry: <yourregistry>.azurecr.io/agentsearch   # images pushed from the offline bundle (hauler store copy)
+  storageClass: managed-csi
+
+ingress:
+  enabled: true
+  className: webapprouting.kubernetes.azure.com
+  host: <search.corp.example>
+  tls: {secretName: agentsearch-tls}
+
+config:
+  llmProvider: anthropic   # "routed": every stage goes to the endpoints in modelsToml
+  modelsToml: |
+    # Azure OpenAI through its private endpoint; the key is AZURE_OPENAI_API_KEY in the agentsearch Secret
+    # (gateway only). The upstream is the Azure deployment name. Check with `agentsearch model doctor`.
+    preset = "t2"
+    [endpoints.azure]
+    provider = "openai_compat"
+    base_url = "https://<resource>.openai.azure.com"
+    auth = "api-key"
+    api_key_env = "AZURE_OPENAI_API_KEY"
+    api_version = "2024-10-21"
+    local = false
+    [models."gpt-main"]
+    endpoint = "azure"
+    upstream = "<deployment-name>"
+    model_class = "frontier"
+    tier = "T1"
+    structured_output = "strict_schema"
+    [stages]
+    plan = "gpt-main"
+    read = "gpt-main"
+    answer = "gpt-main"
+    quick = "gpt-main"
+    judge = "gpt-main"
+    extract = "gpt-main"
+
+secrets:
+  existingSecret: agentsearch   # AS_GATEWAY_INTERNAL_TOKEN, AS_ADMIN_TOKEN, AS_PG_*_PASSWORD, AZURE_OPENAI_API_KEY, AZURE_*
+  # Alternative: let External Secrets fill it from Key Vault
+  # externalSecret: {enabled: true, secretStoreRef: {kind: ClusterSecretStore, name: azure-kv}, data: {...}}
+
+kek:
+  # ee plugin (docs/security.md §1): RSA-OAEP-256 wrap in Key Vault; client-credentials auth (workload identity is
+  # not supported yet). The service principal needs wrapKey/unwrapKey on this key only.
+  uri: azure-kv://<vault>.vault.azure.net/keys/agentsearch-kek
+  credentialKeys: [AZURE_TENANT_ID, AZURE_CLIENT_ID, AZURE_CLIENT_SECRET]
+
+database:
+  sslmode: verify-full
+  # ConfigMap with key ca.crt: the DigiCert Global Root G2 and Microsoft RSA Root CA 2017 certificates (Azure's
+  # documented roots for Flexible Server TLS).
+  caConfigMap: azure-postgres-ca
+  bundled: {enabled: false}
+  external:
+    host: <server>.postgres.database.azure.com
+    port: 5432
+    cidrs: ["<private endpoint IP>/32"]
+
+persistence:
+  # api and worker on several nodes share the files-connector folders and staged batches: Azure Files (RWX)
+  storageClass: azurefile-csi
+  accessModes: [ReadWriteMany]
+
+api:
+  autoscaling: {enabled: true, minReplicas: 2, maxReplicas: 6}
+web:
+  autoscaling: {enabled: true, minReplicas: 2, maxReplicas: 4}
+
+networkPolicy:
+  ingressFrom:
+    - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: app-routing-system}}
+  egress:
+    modelEndpoints:
+      - to: [{ipBlock: {cidr: "<Azure OpenAI private endpoint IP>/32"}}]
+        ports: [{protocol: TCP, port: 443}]
+    extra:
+      # Entra ID sign-in (OIDC discovery, JWKS) and Key Vault: no private endpoint for login.microsoftonline.com,
+      # so allow its published ranges or route through an egress proxy/firewall that filters by FQDN.
+      api:
+        - to: [{ipBlock: {cidr: "<Entra ID / egress proxy CIDR>"}}]
+          ports: [{protocol: TCP, port: 443}]
+      worker:
+        # Microsoft Graph (SharePoint/OneDrive connector, Entra directory pull), Key Vault, SMB shares (445)
+        - to: [{ipBlock: {cidr: "<Graph / egress proxy CIDR>"}}]
+          ports: [{protocol: TCP, port: 443}]
+        - to: [{ipBlock: {cidr: "<file server CIDR>"}}]
+          ports: [{protocol: TCP, port: 445}]
+      migrate: []

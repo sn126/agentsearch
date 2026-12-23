@@ -1,0 +1,17 @@
+# Build context for deploy/prod images: never ship secrets, local data or dev artefacts.
+.env
+.env.*
+**/.env
+.git
+.data
+**/.venv
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/.ruff_cache
+web/node_modules
+web/.next
+web/tsconfig.tsbuildinfo
+evals/corpus
+*.md
+!web/**/*.md

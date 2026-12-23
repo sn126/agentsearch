@@ -1,0 +1,68 @@
+{{- if .Values.migrations.enabled }}
+{{- $ctx := dict "root" . "name" "migrate" -}}
+{{- /* External Postgres exists before the release: migrate before anything new runs (pre-install hook). Bundled
+       Postgres is created by this release, so its first migration is an ordinary Job of the install, retrying until
+       the database accepts connections; app pods wait for it in their init container. (A post-install hook would
+       deadlock `helm install --wait`: Helm runs post-install hooks only after the pods are ready.) Upgrades are a
+       pre-upgrade hook in both modes. */}}
+{{- $installRun := and .Values.database.bundled.enabled .Release.IsInstall }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "agentsearch.component" $ctx }}{{ if $installRun }}-install{{ end }}
+  labels: {{- include "agentsearch.labels" $ctx | nindent 4 }}
+  {{- if not $installRun }}
+  annotations:
+    helm.sh/hook: {{ ternary "pre-upgrade" "pre-install,pre-upgrade" .Values.database.bundled.enabled }}
+    helm.sh/hook-weight: "0"
+    # keep a failed job for `kubectl logs`; the next install/upgrade replaces it
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+  {{- end }}
+spec:
+  backoffLimit: {{ .Values.migrations.backoffLimit }}
+  activeDeadlineSeconds: {{ .Values.migrations.activeDeadlineSeconds }}
+  ttlSecondsAfterFinished: {{ .Values.migrations.ttlSecondsAfterFinished }}
+  template:
+    metadata:
+      labels:
+        {{- include "agentsearch.podLabels" $ctx | nindent 8 }}
+        agentsearch.sn126.com/db-client: "true"
+    spec:
+      {{- include "agentsearch.podCommon" . | nindent 6 }}
+      restartPolicy: Never
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+        runAsUser: 10001
+        runAsGroup: 10001
+      containers:
+        - name: migrate
+          image: {{ include "agentsearch.image" (dict "root" . "img" .Values.image.backend) }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          {{- if $installRun }}
+          command: ["python", "-c", {{ .Files.Get "files/migrate_retry.py" | toJson }}]
+          {{- else }}
+          command: ["python", "-m", "agentsearch.cli", "migrate"]
+          {{- end }}
+          env:
+            # only what the migration needs: the database URLs and their TLS settings
+            {{- include "agentsearch.backendEnv" (dict "root" . "component" "migrate") | nindent 12 }}
+            {{- if .Values.database.sslmode }}
+            - {name: AS_PG_SSLMODE, value: {{ .Values.database.sslmode | quote }}}
+            {{- end }}
+            {{- if .Values.database.caConfigMap }}
+            - {name: AS_PG_SSLROOTCERT, value: /etc/agentsearch/pg-ca/ca.crt}
+            {{- end }}
+          securityContext: {{- toYaml .Values.containerSecurityContext | nindent 12 }}
+          resources: {{- toYaml .Values.migrations.resources | nindent 12 }}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+            {{- if .Values.database.caConfigMap }}
+            - {name: pg-ca, mountPath: /etc/agentsearch/pg-ca, readOnly: true}
+            {{- end }}
+      volumes:
+        - {name: tmp, emptyDir: {sizeLimit: 64Mi}}
+        {{- if .Values.database.caConfigMap }}
+        - name: pg-ca
+          configMap: {name: {{ .Values.database.caConfigMap }}}
+        {{- end }}
+{{- end }}

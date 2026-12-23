@@ -1,0 +1,257 @@
+# agentsearch single-host stack (docker compose). Install guide: docs/install.md, "Single host (compose)".
+#
+#   docker compose --env-file /etc/agentsearch/agentsearch.env -f deploy/prod/compose.yaml up -d
+#
+# The env file (template: agentsearch.env.example) is used twice: for ${...} interpolation below and as env_file
+# for the app containers. Only web and api publish host ports, on ${AS_BIND_ADDR} (default loopback): put your
+# reverse proxy in front, sending /v1/*, /scim/*, /llms.txt, /docs, /openapi.json and /healthz to the API and
+# everything else to web, or start the `edge` profile (Caddy, one port, same split).
+#
+# Profiles (COMPOSE_PROFILES in the env file, comma-separated):
+#   opensearch   optional chunk index (scale profile); also set AS_INDEX_BACKENDS=postgres,opensearch
+#   rerank-base  bge-reranker-base (1.1 GB); without it both rerank roles use the MiniLM server
+#   edge         Caddy on ${AS_EDGE_PORT}: one origin for web + API
+#   setup        one-shot `models` service: copies the bundle's model weights into ${AS_DATA_DIR}/models
+# External Postgres: add -f compose.external-db.yaml and set AS_DATABASE_URL / AS_SYSTEM_DATABASE_URL.
+# Host-specific settings (logging driver, memory limits, ...): keep them in an overlay file of your own, added with -f.
+#
+# Data lives under ${AS_DATA_DIR} (default /var/lib/agentsearch): postgres, opensearch, models, hf, objects,
+# sources, backups. Nothing in this stack calls out to the internet except the LLM gateway (to the configured model
+# endpoints) and, if configured, connectors, the alert webhook and the OTLP collector.
+name: agentsearch
+
+x-restart: &restart
+  restart: unless-stopped
+  logging: {driver: json-file, options: {max-size: 10m, max-file: "5"}}
+
+x-backend: &backend
+  <<: *restart
+  image: ${AS_REGISTRY:-}agentsearch-backend:${AS_IMAGE_TAG:-latest}
+  env_file: ["${AS_ENV_FILE:-/etc/agentsearch/agentsearch.env}"]
+  environment: &backend-env
+    AS_DATABASE_URL: ${AS_DATABASE_URL:-postgresql://as_app:${AS_PG_APP_PASSWORD:?set in the env file}@postgres:5432/agentsearch}
+    AS_SYSTEM_DATABASE_URL: ${AS_SYSTEM_DATABASE_URL:-postgresql://as_system:${AS_PG_SYSTEM_PASSWORD:?set in the env file}@postgres:5432/agentsearch}
+    AS_OPENSEARCH_URL: ${AS_OPENSEARCH_URL:-http://opensearch:9200}
+    # Chunk index (docs/chunk-index.md): Postgres by default; add opensearch only with the opensearch profile.
+    AS_SEARCH_BACKEND: ${AS_SEARCH_BACKEND:-postgres}
+    AS_INDEX_BACKENDS: ${AS_INDEX_BACKENDS:-postgres}
+    AS_VALKEY_URL: ${AS_VALKEY_URL:-redis://valkey:6379/0}
+    AS_TEI_EMBED_URL: http://tei-embed:80
+    AS_TEI_RERANK_URL: ${AS_TEI_RERANK_URL:-http://tei-rerank-fast:80}
+    AS_TEI_RERANK_FAST_URL: http://tei-rerank-fast:80
+    AS_LLM_GATEWAY_URL: http://gateway:8090
+    AS_OBJECT_STORE_DIR: /var/lib/agentsearch/objects
+    AS_FILES_BASE_DIR: /var/lib/agentsearch/sources
+    AS_API_HOST: 0.0.0.0
+    AS_API_PORT: "8180"
+    AS_GATEWAY_PORT: "8090"
+    AS_SSO_ALLOW_HTTP_LOCALHOST: "false"
+    AS_RERANK_PROFILE: ${AS_RERANK_PROFILE:-default}
+    AS_MODEL_DOCTOR_FILE: /var/lib/agentsearch/objects/.model_doctor.json
+    HF_HUB_OFFLINE: "1"
+    # Only the gateway talks to model providers; every other container gets the provider keys blanked.
+    ANTHROPIC_API_KEY: ""
+    AZURE_OPENAI_API_KEY: ""
+    # The DB role passwords stay in postgres and the URLs above.
+    AS_PG_SUPERUSER_PASSWORD: ""
+    AS_PG_SYSTEM_PASSWORD: ""
+    AS_PG_APP_PASSWORD: ""
+    # Envelope encryption (docs/security.md): the local key-encryption key, a Tink keyset generated once with
+    # `agentsearch keys kek-generate` (docs/install.md). Create it BEFORE the first `up`: Docker would otherwise
+    # create an empty directory at that path. Owner 10001, mode 0400. Back it up apart from the database dumps.
+    AS_KMS_LOCAL_KEYSET_FILE: /run/secrets/agentsearch-kek.json
+  volumes:
+    - ${AS_KEK_FILE:-/etc/agentsearch/kek.json}:/run/secrets/agentsearch-kek.json:ro
+    - ${AS_DATA_DIR:-/var/lib/agentsearch}/objects:/var/lib/agentsearch/objects
+    - ${AS_DATA_DIR:-/var/lib/agentsearch}/sources:/var/lib/agentsearch/sources
+  security_opt: [no-new-privileges:true]
+  cap_drop: [ALL]
+
+x-py-tcp-check: &tcp-check
+  # worker and projector have no HTTP port: healthy while their dependencies accept connections.
+  interval: 30s
+  timeout: 5s
+  retries: 3
+  start_period: 30s
+
+x-tei: &tei
+  <<: *restart
+  image: ${AS_TEI_IMAGE:-ghcr.io/huggingface/text-embeddings-inference:cpu-1.9}
+  # Weights from ${AS_DATA_DIR}/models (filled once by `docker compose --profile setup run --rm models` from the
+  # offline bundle). Online installs may set AS_*_MODEL to a hub id instead (downloaded into ${AS_DATA_DIR}/hf).
+  environment: {HF_HUB_OFFLINE: "${AS_TEI_HF_OFFLINE:-1}"}
+  volumes:
+    - ${AS_DATA_DIR:-/var/lib/agentsearch}/models:/models:ro
+    - ${AS_DATA_DIR:-/var/lib/agentsearch}/hf:/data
+  healthcheck: &tei-health
+    test: ["CMD", "curl", "-sf", "http://127.0.0.1:80/health"]
+    interval: 30s
+    timeout: 5s
+    retries: 5
+    start_period: 600s
+  security_opt: [no-new-privileges:true]
+
+services:
+  postgres:
+    <<: *restart
+    # postgres:17 + pgvector + pg_textsearch (deploy/postgres/Dockerfile)
+    image: ${AS_REGISTRY:-}agentsearch-postgres:17
+    environment:
+      # required for the bundled database (the init script refuses to run without them)
+      POSTGRES_PASSWORD: ${AS_PG_SUPERUSER_PASSWORD:-}
+      AS_PG_SYSTEM_PASSWORD: ${AS_PG_SYSTEM_PASSWORD:-}
+      AS_PG_APP_PASSWORD: ${AS_PG_APP_PASSWORD:-}
+    command: ["postgres", "-c", "max_connections=200", "-c", "shared_buffers=${AS_PG_SHARED_BUFFERS:-256MB}",
+              "-c", "shared_preload_libraries=pg_textsearch"]
+    volumes:
+      - ${AS_DATA_DIR:-/var/lib/agentsearch}/postgres:/var/lib/postgresql/data
+      - ./postgres-init.sh:/docker-entrypoint-initdb.d/00-init.sh:ro
+    healthcheck: {test: ["CMD-SHELL", "pg_isready -U postgres"], interval: 10s, timeout: 5s, retries: 30}
+    mem_limit: ${AS_PG_MEM_LIMIT:-1g}
+    shm_size: 128m
+    security_opt: [no-new-privileges:true]
+
+  opensearch:
+    <<: *restart
+    profiles: [opensearch]
+    image: ${AS_REGISTRY:-}opensearchproject/opensearch:3.3.0
+    environment:
+      discovery.type: single-node
+      DISABLE_SECURITY_PLUGIN: "true"
+      DISABLE_INSTALL_DEMO_CONFIG: "true"
+      OPENSEARCH_JAVA_OPTS: -Xms640m -Xmx640m
+    volumes: [ "${AS_DATA_DIR:-/var/lib/agentsearch}/opensearch:/usr/share/opensearch/data" ]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf localhost:9200/_cluster/health | grep -qv '\"status\":\"red\"'"]
+      interval: 15s
+      timeout: 5s
+      retries: 40
+    mem_limit: 1280m
+    security_opt: [no-new-privileges:true]
+
+  valkey:
+    <<: *restart
+    image: ${AS_REGISTRY:-}valkey/valkey:8.1
+    command: ["valkey-server", "--save", "", "--appendonly", "no"]
+    healthcheck: {test: ["CMD", "valkey-cli", "ping"], interval: 10s, timeout: 3s, retries: 10}
+    mem_limit: 256m
+    security_opt: [no-new-privileges:true]
+
+  models:
+    # One-shot: copy the bundle's model weights (agentsearch-models image) into ${AS_DATA_DIR}/models.
+    profiles: [setup]
+    image: ${AS_REGISTRY:-}agentsearch-models:${AS_IMAGE_TAG:-latest}
+    command: ["sh", "-c", "cp -R /models/. /target/ && ls /target"]
+    volumes: [ "${AS_DATA_DIR:-/var/lib/agentsearch}/models:/target" ]
+    network_mode: none
+
+  tei-embed:
+    <<: *tei
+    command: ["--model-id", "${AS_EMBED_MODEL:-/models/bge-small-en-v1.5}", "--max-client-batch-size", "64"]
+    mem_limit: 768m
+    cpus: 1.5
+
+  tei-rerank-fast:
+    <<: *tei
+    command: ["--model-id", "${AS_RERANK_FAST_MODEL:-/models/ms-marco-MiniLM-L-6-v2}", "--max-client-batch-size", "128"]
+    mem_limit: 640m
+    cpus: 1.0
+
+  tei-rerank:
+    <<: *tei
+    # Optional (profile rerank-base); then set AS_TEI_RERANK_URL=http://tei-rerank:80 in the env file.
+    profiles: [rerank-base]
+    command: ["--model-id", "${AS_RERANK_MODEL:-/models/bge-reranker-base}", "--max-client-batch-size", "128"]
+    mem_limit: 1792m
+    cpus: 1.5
+
+  gateway:
+    <<: *backend
+    command: ["python", "-m", "agentsearch.llm.gateway"]
+    environment:
+      <<: *backend-env
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      AZURE_OPENAI_API_KEY: ${AZURE_OPENAI_API_KEY:-}
+    depends_on: {postgres: {condition: service_healthy, required: false}}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8090/healthz', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    mem_limit: 256m
+
+  api:
+    <<: *backend
+    command: ["python", "-m", "agentsearch.api"]
+    ports: ["${AS_BIND_ADDR:-127.0.0.1}:${AS_API_HOST_PORT:-8121}:8180"]
+    depends_on:
+      postgres: {condition: service_healthy, required: false}
+      valkey: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8180/healthz', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    mem_limit: 512m
+
+  worker:
+    <<: *backend
+    # The task worker (agentsearch/tasks): agent runs, connector syncs, schedules. Any number of replicas may run
+    # against the one database. On SIGTERM it stops claiming, gives running tasks 20 s, then hands them back to
+    # be resumed from their checkpoints, so it needs a longer stop grace than compose's default 10 s.
+    command: ["python", "-m", "agentsearch.workflows.worker"]
+    stop_grace_period: 30s
+    depends_on:
+      postgres: {condition: service_healthy, required: false}
+      gateway: {condition: service_started}
+    healthcheck:
+      <<: *tcp-check
+      test: ["CMD", "python", "-c", "import os, socket, urllib.parse as p; u = p.urlsplit(os.environ['AS_SYSTEM_DATABASE_URL']); socket.create_connection((u.hostname, u.port or 5432), 3).close()"]
+    mem_limit: 1g
+    cpus: 2.0
+
+  projector:
+    <<: *backend
+    command: ["python", "-m", "agentsearch.projector"]
+    depends_on:
+      postgres: {condition: service_healthy, required: false}
+    healthcheck:
+      <<: *tcp-check
+      test: ["CMD", "python", "-c", "import os, socket, urllib.parse as p; u = p.urlsplit(os.environ['AS_SYSTEM_DATABASE_URL']); socket.create_connection((u.hostname, u.port or 5432), 3).close()"]
+    mem_limit: 256m
+
+  web:
+    <<: *restart
+    image: ${AS_REGISTRY:-}agentsearch-web:${AS_IMAGE_TAG:-latest}
+    ports: ["${AS_BIND_ADDR:-127.0.0.1}:${AS_WEB_HOST_PORT:-8120}:3000"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000${AS_WEB_BASE_PATH:-}/').then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    mem_limit: 256m
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+
+  edge:
+    <<: *restart
+    # One origin for web + API (path split as in docs/install.md). Plain HTTP, for a TLS-terminating load balancer
+    # in front; to terminate TLS here, see the Caddyfile header.
+    profiles: [edge]
+    image: ${AS_REGISTRY:-}caddy:2.10
+    ports: ["${AS_EDGE_BIND_ADDR:-0.0.0.0}:${AS_EDGE_PORT:-8080}:8080"]
+    environment:
+      AS_EDGE_SITE: ${AS_EDGE_SITE:-:8080}
+      AS_WEB_BASE_PATH: ${AS_WEB_BASE_PATH:-}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${AS_EDGE_CERT_DIR:-./certs}:/certs:ro
+    depends_on: [api, web]
+    mem_limit: 128m
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    read_only: true
+    tmpfs: [/tmp, /data, /config]

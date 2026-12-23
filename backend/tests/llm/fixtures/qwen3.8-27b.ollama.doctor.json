@@ -1,0 +1,248 @@
+{
+ "model": "qwen3.8:27b",
+ "provider": "openai_compat",
+ "source": "recorded live from Ollama qwen3.8:27b (OpenAI-compatible endpoint) by tests/llm/test_doctor.py with AS_RECORD_FIXTURES=1",
+ "discover": {
+  "models": {
+   "object": "list",
+   "data": [
+    {
+     "id": "qwen3.8:27b",
+     "object": "model",
+     "created": 1795233587,
+     "owned_by": "library"
+    }
+   ]
+  },
+  "show": {
+   "model_info": {
+    "general.parameter_count": 27781081984,
+    "qwen3_5.context_length": 262144
+   }
+  }
+ },
+ "responses": {
+  "agent": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "id": "chatcmpl-24",
+    "object": "chat.completion",
+    "created": 1797360982,
+    "model": "qwen3.8:27b",
+    "system_fingerprint": "fp_ollama",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "",
+       "reasoning": "The user wants the refund policy for enterprise customers. I should search the company documents. Let me start with a natural-language objective and some keyword queries.",
+       "tool_calls": [
+        {
+         "id": "call_6q2fao95",
+         "index": 0,
+         "type": "function",
+         "function": {
+          "name": "search",
+          "arguments": "{\"objective\":\"Find the refund policy that applies to enterprise customers.\",\"queries\":[\"refund policy enterprise\",\"enterprise refunds\",\"refund policy\",\"money-back guarantee\"]}"
+         }
+        }
+       ]
+      },
+      "finish_reason": "tool_calls"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 905,
+     "prompt_tokens_details": {
+      "cached_tokens": 904
+     },
+     "completion_tokens": 95,
+     "total_tokens": 1000
+    }
+   }
+  },
+  "parallel": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "id": "chatcmpl-122",
+    "object": "chat.completion",
+    "created": 1797360979,
+    "model": "qwen3.8:27b",
+    "system_fingerprint": "fp_ollama",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "",
+       "reasoning": "The user wants me to get the current weather for both Paris and Tokyo simultaneously. Since these are independent calls, I should make both in the same block.",
+       "tool_calls": [
+        {
+         "id": "call_ii0871ej",
+         "index": 0,
+         "type": "function",
+         "function": {
+          "name": "get_weather",
+          "arguments": "{\"city\":\"Paris\"}"
+         }
+        },
+        {
+         "id": "call_nvpujv2l",
+         "index": 1,
+         "type": "function",
+         "function": {
+          "name": "get_weather",
+          "arguments": "{\"city\":\"Tokyo\"}"
+         }
+        }
+       ]
+      },
+      "finish_reason": "tool_calls"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 297,
+     "prompt_tokens_details": {
+      "cached_tokens": 296
+     },
+     "completion_tokens": 86,
+     "total_tokens": 383
+    }
+   }
+  },
+  "structured": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "id": "chatcmpl-364",
+    "object": "chat.completion",
+    "created": 1797360989,
+    "model": "qwen3.8:27b",
+    "system_fingerprint": "fp_ollama",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "{\n  \"doc_type\": \"invoice\",\n  \"number\": \"INV-1042\",\n  \"amount\": 1250.0,\n  \"currency\": \"EUR\",\n  \"parties\": [\n    \"Acme GmbH\",\n    \"Globex Ltd\"\n  ]\n}",
+       "reasoning": "The user wants me to extract fields from an invoice document. Let me parse the document and identify the relevant fields:\n\nDocument: 'INVOICE INV-1042. Seller: Acme GmbH. Buyer: Globex Ltd. Total due: EUR 1,250.00 within 30 days.'\n\nFields I can extract:\n- Document Type: INVOICE\n- Invoice Number: INV-1042\n- Seller: Acme GmbH\n- Buyer: Globex Ltd\n- Total Due: EUR 1,250.00\n- Payment Terms: within 30 days\n\nLet me present these clearly."
+      },
+      "finish_reason": "stop"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 60,
+     "prompt_tokens_details": {
+      "cached_tokens": 59
+     },
+     "completion_tokens": 212,
+     "total_tokens": 272
+    }
+   }
+  },
+  "text": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "id": "chatcmpl-75",
+    "object": "chat.completion",
+    "created": 1797360971,
+    "model": "qwen3.8:27b",
+    "system_fingerprint": "fp_ollama",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "pong",
+       "reasoning": "The user wants me to reply with exactly the word \"pong\". This is a simple request - just output the word \"pong\" with nothing else."
+      },
+      "finish_reason": "stop"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 17,
+     "prompt_tokens_details": {
+      "cached_tokens": 12
+     },
+     "completion_tokens": 34,
+     "total_tokens": 51
+    }
+   }
+  },
+  "tool": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "id": "chatcmpl-445",
+    "object": "chat.completion",
+    "created": 1797360974,
+    "model": "qwen3.8:27b",
+    "system_fingerprint": "fp_ollama",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "",
+       "reasoning": "The user wants the current weather in Paris. I should call the get_weather tool with city=\"Paris\". This is a straightforward single call with no dependencies.",
+       "tool_calls": [
+        {
+         "id": "call_bdscsbeu",
+         "index": 0,
+         "type": "function",
+         "function": {
+          "name": "get_weather",
+          "arguments": "{\"city\":\"Paris\"}"
+         }
+        }
+       ]
+      },
+      "finish_reason": "tool_calls"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 288,
+     "prompt_tokens_details": {
+      "cached_tokens": 287
+     },
+     "completion_tokens": 59,
+     "total_tokens": 347
+    }
+   }
+  },
+  "tool_result": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "id": "chatcmpl-149",
+    "object": "chat.completion",
+    "created": 1797360976,
+    "model": "qwen3.8:27b",
+    "system_fingerprint": "fp_ollama",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "The current weather in **Paris** is:\n\n- \ud83c\udf21\ufe0f **Temperature:** 17\u00b0C\n- \ud83c\udf27\ufe0f **Conditions:** Light rain\n\nYou might want to grab an umbrella if you're heading out!",
+       "reasoning": "The user asked for the weather in Paris. The tool returned temperature of 17\u00b0C with light rain conditions. I'll present this clearly."
+      },
+      "finish_reason": "stop"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 346,
+     "prompt_tokens_details": {
+      "cached_tokens": 345
+     },
+     "completion_tokens": 79,
+     "total_tokens": 425
+    }
+   }
+  }
+ }
+}

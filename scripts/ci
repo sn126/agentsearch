@@ -1,0 +1,133 @@
+#!/usr/bin/env bash
+# Deterministic CI: backend unit + integration (fake LLM, offline), connectors tests, web typecheck/lint/vitest,
+# licence + SBOM gate. Mirrored by .github/workflows/ci.yml.
+#
+#   scripts/ci [step...]      steps: backend connectors web deploy licences   (default: all five)
+#
+# Infrastructure: backend integration tests need Postgres (with pgvector + pg_textsearch, deploy/postgres), OpenSearch,
+# Valkey, TEI (embed + rerank) and the mock OIDC server. OpenSearch is optional in the product (compose profile) but
+# CI projects into both chunk index backends (AS_INDEX_BACKENDS=postgres,opensearch) and runs the search tests on
+# each; search defaults to the Postgres backend. scripts/ci starts its OWN throwaway stack (deploy/compose.ci.yaml, compose project "agentsearch-ci",
+# host ports 15433 19201 16380 18081-18083 18085) and removes it on exit, so it never touches the dev stack on
+# 5433/9201/6380 and can run next to `make dev`. Durable execution is the Postgres task table: no extra service.
+#   CI_SLOT=N (1-5)    run a second stack in parallel: project agentsearch-ciN, host ports N5433 N9201 ... (default 1;
+#                      parallel worktrees each pick their own slot)
+#   CI_KEEP_STACK=1     leave the CI stack running afterwards (faster re-runs; `docker compose -p agentsearch-ci -f deploy/compose.ci.yaml --profile opensearch --profile samba down -v`)
+#   CI_EXTERNAL_INFRA=1 do not manage infra: use whatever AS_* env points at (a CI service container setup)
+#   AS_CI_HF_VOLUME=x   reuse a model cache volume (e.g. agentsearch_hf from the dev stack) instead of downloading
+#   AS_CI_SYSTEM_NOBYPASSRLS=1  managed-Postgres mode: ALTER ROLE as_system NOBYPASSRLS before migrating, run the whole
+#                      backend suite that way (as_system relies on the system_all policies, migration 0070), then
+#                      check pg_dump/pg_restore as as_system (scripts/pg-dump-as-system-check)
+#   TEI_IMAGE=...       x86 hosts: ghcr.io/huggingface/text-embeddings-inference:cpu-latest
+# The default test run is deterministic: AS_LLM_PROVIDER=fake, no API key, non-loopback sockets blocked (see
+# backend/tests/conftest.py). Tests that need a real model carry the `live_llm` marker and are excluded; run them
+# with `cd backend && uv run pytest --live-llm -m live_llm`.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+ROOT=$PWD
+STEPS=("$@"); [ ${#STEPS[@]} -eq 0 ] && STEPS=(backend connectors web deploy licences)
+want() { for s in "${STEPS[@]}"; do [ "$s" = "$1" ] && return 0; done; return 1; }
+CI_SLOT=${CI_SLOT:-1}; export CI_SLOT
+P="$CI_SLOT"
+CIPROJ=agentsearch-ci; [ "$CI_SLOT" != 1 ] && CIPROJ="agentsearch-ci$CI_SLOT"
+DC="docker compose -p $CIPROJ -f deploy/compose.ci.yaml"
+T0=$(date +%s)
+step() { echo; echo "=== $* ($(( $(date +%s) - T0 ))s elapsed)"; }
+
+teardown() {
+  if [ -n "${STACK_STARTED:-}" ] && [ -z "${CI_KEEP_STACK:-}" ]; then step "tearing down CI stack"; $DC --profile opensearch --profile samba down -v --remove-orphans >/dev/null 2>&1 || true; fi
+}
+trap teardown EXIT
+
+if want backend; then
+  step "lint: ruff (backend, connectors)"; scripts/lint  # fast-fail before any infrastructure starts
+  if [ -z "${CI_EXTERNAL_INFRA:-}" ]; then
+    step "starting CI infrastructure"
+    STACK_STARTED=1
+    $DC build postgres  # postgres:17 + pgvector + pg_textsearch (cached after the first build)
+    $DC up -d --wait --wait-timeout 600 postgres opensearch valkey tei-embed tei-rerank tei-rerank-fast mock-oidc
+    export AS_DATABASE_URL=postgresql://as_app:as_app@localhost:${P}5433/agentsearch
+    export AS_SYSTEM_DATABASE_URL=postgresql://as_system:as_system@localhost:${P}5433/agentsearch
+    export AS_OPENSEARCH_URL=http://localhost:${P}9201 AS_VALKEY_URL=redis://localhost:${P}6380/0
+    export AS_TEI_EMBED_URL=http://localhost:${P}8081 AS_TEI_RERANK_URL=http://localhost:${P}8082 AS_TEI_RERANK_FAST_URL=http://localhost:${P}8083
+    export AS_TEST_OIDC_URL=http://localhost:${P}8085
+    export AS_TEST_PG_SUPERUSER_URL=postgresql://postgres:postgres@localhost:${P}5433/agentsearch  # flips BYPASSRLS in tests
+    if [ -n "${AS_CI_SYSTEM_NOBYPASSRLS:-}" ]; then
+      step "managed-Postgres mode: as_system NOBYPASSRLS"
+      $DC exec -T postgres psql -U postgres -v ON_ERROR_STOP=1 -c "ALTER ROLE as_system NOBYPASSRLS"
+    fi
+    export AS_API_PORT=18180 AS_GATEWAY_PORT=18090   # nothing listens there: tests that need exclusive queues run
+  fi
+  WORK=$(mktemp -d); trap 'rm -rf "$WORK"; teardown' EXIT
+  export AS_OBJECT_STORE_DIR=$WORK/objects AS_FILES_BASE_DIR=$WORK/sources
+  export AS_INDEX_BACKENDS=${AS_INDEX_BACKENDS:-postgres,opensearch}  # both chunk index backends stay tested
+  # AS_SECRET_KEY: the legacy Fernet key, still read for not-yet-migrated values; the envelope KEK is a
+  # throwaway local Tink keyset (crypto/kms.py) written 0600 into the work dir.
+  export AS_LLM_PROVIDER=fake AS_SECRET_KEY=$(cd backend && uv run python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())')
+  (cd backend && uv run python -m agentsearch.cli keys kek-generate --out "$WORK/kek.json" >/dev/null)
+  export AS_KMS_LOCAL_KEYSET_FILE=$WORK/kek.json
+  if [ -z "${CI_EXTERNAL_INFRA:-}" ]; then  # TLS to Postgres: verify-full against the server's own cert
+    $DC cp postgres:/etc/ssl/certs/ssl-cert-snakeoil.pem "$WORK/pg-ca.pem" >/dev/null 2>&1 && export AS_TEST_PG_ROOTCERT=$WORK/pg-ca.pem
+  fi
+  unset ANTHROPIC_API_KEY AS_ADMIN_TOKEN AS_PUBLIC_URL AS_PUBLIC_API_URL AS_WEB_URL
+  step "backend: migrate"
+  (cd backend && uv run python -m agentsearch.cli migrate | tail -2)
+  step "backend: unit + integration (fake LLM, offline)"
+  (cd backend && uv run pytest -q -m "not e2e and not live_llm" -rs --durations=10 -p no:cacheprovider)
+  if [ -n "${AS_CI_SYSTEM_NOBYPASSRLS:-}" ] && [ -z "${CI_EXTERNAL_INFRA:-}" ]; then
+    step "managed-Postgres mode: pg_dump/pg_restore as as_system without BYPASSRLS"
+    DC="$DC" scripts/pg-dump-as-system-check
+  fi
+fi
+
+if want connectors; then
+  if [ -z "${CI_EXTERNAL_INFRA:-}" ]; then
+    # test-only Samba file server for the SMB connector's integration test (GPL: built here, never shipped)
+    step "connectors: starting test Samba server"
+    STACK_STARTED=1
+    $DC --profile samba up -d --build --wait --wait-timeout 300 samba
+    export AS_TEST_SMB_PORT=${P}1445
+  fi
+  step "connectors: pytest"
+  (cd connectors && uv run pytest -q -p no:cacheprovider -rs)
+fi
+
+if want web; then
+  step "web: install, typecheck, lint, vitest"
+  # locally, keep an existing node_modules (a running `next dev` uses it); GitHub Actions sets CI=true: clean install
+  (cd web && { [ -d node_modules ] && [ -z "${CI:-}" ] || npm ci --no-audit --no-fund --prefer-offline; } \
+    && npm run typecheck && npm run lint && npm test)
+fi
+
+if want deploy; then
+  step "deploy: compose config, scripts, Helm lint/template/kubeconform, chart invariants"
+  CE=$(mktemp); printf 'AS_PG_SUPERUSER_PASSWORD=x\nAS_PG_SYSTEM_PASSWORD=x\nAS_PG_APP_PASSWORD=x\n' > "$CE"
+  for overlay in "" deploy/prod/compose.*.yaml; do  # the base alone, then with each overlay
+    args=(-f deploy/prod/compose.yaml); [ -n "$overlay" ] && args+=(-f "$overlay")
+    AS_ENV_FILE=$CE AS_DATABASE_URL=postgresql://a@db/x AS_SYSTEM_DATABASE_URL=postgresql://b@db/x \
+      docker compose --env-file "$CE" "${args[@]}" --profile edge --profile opensearch --profile rerank-base --profile setup config -q
+  done
+  rm -f "$CE"
+  for s in deploy/bundle/*.sh deploy/backup/*.sh deploy/prod/*.sh; do bash -n "$s"; done
+  if command -v helm > /dev/null; then
+    C=deploy/helm/agentsearch; mkdir -p build
+    helm lint "$C" --set secrets.existingSecret=x
+    for p in "" values-microsoft.yaml values-airgap.yaml; do
+      helm template t "$C" --set secrets.existingSecret=x --set kek.existingSecret=y ${p:+-f $C/$p} \
+        --set publicUrl=https://s.example --set ingress.host=s.example --set global.imageRegistry=r.example/as \
+        --set database.external.host=db.example --set 'database.external.cidrs[0]=10.0.0.1/32' > "build/helm-${p:-default}.yaml"
+      if command -v kubeconform > /dev/null; then
+        mkdir -p build/kubeconform-cache
+        timeout 300 kubeconform -strict -summary -cache build/kubeconform-cache -kubernetes-version 1.31.0 -ignore-missing-schemas "build/helm-${p:-default}.yaml"
+      elif [ -n "${CI:-}" ]; then echo "kubeconform missing" >&2; exit 1; fi
+    done
+    (cd backend && uv run pytest -q -p no:cacheprovider ../deploy/helm/test_chart.py)
+  elif [ -n "${CI:-}" ]; then echo "helm missing" >&2; exit 1
+  else echo "helm not installed: Helm checks skipped (they run in GitHub Actions)"; fi
+fi
+
+if want licences; then
+  step "licence + SBOM gate"
+  scripts/licence-gate
+fi
+step "CI passed: ${STEPS[*]}"

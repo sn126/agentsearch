@@ -1,0 +1,116 @@
+{{- /* api, gateway, worker, projector: one backend image, role chosen by command. */}}
+{{- $root := . -}}
+{{- $roles := dict
+  "api" (dict "cmd" (list "python" "-m" "agentsearch.api") "port" 8180 "probe" "/healthz" "v" .Values.api)
+  "gateway" (dict "cmd" (list "python" "-m" "agentsearch.llm.gateway") "port" 8090 "probe" "/healthz" "v" .Values.gateway)
+  "worker" (dict "cmd" (list "python" "-m" "agentsearch.workflows.worker") "port" 0 "probe" "" "v" .Values.worker)
+  "projector" (dict "cmd" (list "python" "-m" "agentsearch.projector") "port" 0 "probe" "" "v" .Values.projector)
+-}}
+{{- range $name := list "api" "gateway" "worker" "projector" }}
+{{- $r := get $roles $name }}
+{{- $ctx := dict "root" $root "name" $name }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "agentsearch.component" $ctx }}
+  labels: {{- include "agentsearch.labels" $ctx | nindent 4 }}
+spec:
+  {{- if not (and (eq $name "api") $r.v.autoscaling.enabled) }}
+  replicas: {{ $r.v.replicas }}
+  {{- end }}
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels: {{- include "agentsearch.selectorLabels" $ctx | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "agentsearch.podLabels" $ctx | nindent 8 }}
+        agentsearch.sn126.com/db-client: "true"
+      annotations:
+        {{- include "agentsearch.configChecksum" $root | nindent 8 }}
+        {{- with $root.Values.podAnnotations }}{{ toYaml . | nindent 8 }}{{- end }}
+    spec:
+      {{- include "agentsearch.podCommon" $root | nindent 6 }}
+      securityContext:
+        {{- toYaml $root.Values.podSecurityContext | nindent 8 }}
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+      {{- with $r.v.terminationGracePeriodSeconds }}
+      terminationGracePeriodSeconds: {{ . }}
+      {{- end }}
+      {{- if $root.Values.migrations.enabled }}
+      initContainers:
+        {{- include "agentsearch.waitForMigrations" $ctx | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: {{ $name }}
+          image: {{ include "agentsearch.image" (dict "root" $root "img" $root.Values.image.backend) }}
+          imagePullPolicy: {{ $root.Values.image.pullPolicy }}
+          command: {{ toJson $r.cmd }}
+          envFrom: [{configMapRef: {name: {{ include "agentsearch.fullname" $root }}}}]
+          env:
+            {{- include "agentsearch.backendEnv" (dict "root" $root "component" $name) | nindent 12 }}
+          securityContext: {{- toYaml $root.Values.containerSecurityContext | nindent 12 }}
+          resources: {{- toYaml $r.v.resources | nindent 12 }}
+          {{- if $r.port }}
+          ports: [{name: http, containerPort: {{ $r.port }}}]
+          startupProbe:
+            httpGet: {path: {{ $r.probe }}, port: http}
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: {path: {{ $r.probe }}, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet: {path: {{ $r.probe }}, port: http}
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 3
+          {{- else }}
+          # No HTTP port: alive while the database accepts connections from this pod (as in the compose healthcheck).
+          livenessProbe:
+            exec:
+              command:
+                - python
+                - -c
+                - "import os, socket, urllib.parse as p; u = p.urlsplit(os.environ['AS_SYSTEM_DATABASE_URL']); socket.create_connection((u.hostname, u.port or 5432), 3).close()"
+            initialDelaySeconds: 30
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 3
+          {{- end }}
+          volumeMounts:
+            {{- include "agentsearch.backendVolumeMounts" (dict "root" $root "component" $name) | nindent 12 }}
+      volumes:
+        {{- include "agentsearch.backendVolumes" (dict "root" $root "component" $name) | nindent 8 }}
+{{- if $r.port }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "agentsearch.component" $ctx }}
+  labels: {{- include "agentsearch.labels" $ctx | nindent 4 }}
+spec:
+  type: {{ ternary $root.Values.service.type "ClusterIP" (eq $name "api") }}
+  selector: {{- include "agentsearch.selectorLabels" $ctx | nindent 4 }}
+  ports: [{name: http, port: {{ $r.port }}, targetPort: http}]
+{{- end }}
+{{- if and (eq $name "api") $r.v.autoscaling.enabled }}
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ include "agentsearch.component" $ctx }}
+  labels: {{- include "agentsearch.labels" $ctx | nindent 4 }}
+spec:
+  scaleTargetRef: {apiVersion: apps/v1, kind: Deployment, name: {{ include "agentsearch.component" $ctx }}}
+  minReplicas: {{ $r.v.autoscaling.minReplicas }}
+  maxReplicas: {{ $r.v.autoscaling.maxReplicas }}
+  metrics:
+    - type: Resource
+      resource: {name: cpu, target: {type: Utilization, averageUtilization: {{ $r.v.autoscaling.targetCPUUtilizationPercentage }}}}
+{{- end }}
+{{- end }}

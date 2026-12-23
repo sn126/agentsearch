@@ -1,0 +1,129 @@
+{{- if .Values.networkPolicy.enabled }}
+{{- /* Deny by default (ingress and egress) for every pod of the release, then allow exactly the hops the
+       components need (docs/install.md, "Network isolation"). Egress outside the release is limited to cluster DNS, the external database,
+       the model endpoints (gateway only) and the per-component extras in values. */}}
+{{- $root := . -}}
+{{- $np := .Values.networkPolicy -}}
+{{- $inst := dict "app.kubernetes.io/name" (include "agentsearch.name" .) "app.kubernetes.io/instance" .Release.Name -}}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "agentsearch.fullname" . }}-default-deny
+  labels: {{- include "agentsearch.labels" (dict "root" . "name" "networkpolicy") | nindent 4 }}
+spec:
+  podSelector: {matchLabels: {{ toJson $inst }}}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "agentsearch.fullname" . }}-dns
+  labels: {{- include "agentsearch.labels" (dict "root" . "name" "networkpolicy") | nindent 4 }}
+spec:
+  podSelector: {matchLabels: {{ toJson $inst }}}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector: {{- toYaml $np.dns.namespaceSelector | nindent 12 }}
+          podSelector: {{- toYaml $np.dns.podSelector | nindent 12 }}
+      ports: [{protocol: UDP, port: 53}, {protocol: TCP, port: 53}]
+---
+# Backend pods (api, gateway, worker, projector, migration job) may open connections to the release's data and
+# inference services; each service's own ingress policy below decides which of them it accepts.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "agentsearch.fullname" . }}-backend-egress
+  labels: {{- include "agentsearch.labels" (dict "root" . "name" "networkpolicy") | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: {{- toYaml (merge (dict "agentsearch.sn126.com/db-client" "true") $inst) | nindent 6 }}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - {{- include "agentsearch.np.peer" (dict "root" $root) | nindent 10 }}
+      ports: [{port: 5432}, {port: 6379}, {port: 8080}, {port: 8090}, {port: 9200}]
+    {{- if and (not .Values.database.bundled.enabled) .Values.database.external.cidrs }}
+    # external Postgres
+    - to:
+        {{- range .Values.database.external.cidrs }}
+        - ipBlock: {cidr: {{ . }}}
+        {{- end }}
+      ports: [{protocol: TCP, port: {{ .Values.database.external.port }}}]
+    {{- end }}
+{{- /* per-component extra egress (and the model endpoints for the gateway) */}}
+{{- range $comp := list "api" "worker" "gateway" "projector" "migrate" "tei" }}
+{{- $rules := get $np.egress.extra $comp | default list }}
+{{- if eq $comp "gateway" }}{{ $rules = concat $np.egress.modelEndpoints $rules }}{{ end }}
+{{- if $rules }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "agentsearch.fullname" $root }}-{{ $comp }}-egress
+  labels: {{- include "agentsearch.labels" (dict "root" $root "name" "networkpolicy") | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- toYaml $inst | nindent 6 }}
+      {{- if eq $comp "tei" }}
+      agentsearch.sn126.com/tei: "true"
+      {{- else }}
+      app.kubernetes.io/component: {{ $comp }}
+      {{- end }}
+  policyTypes: [Egress]
+  egress: {{- toYaml $rules | nindent 4 }}
+{{- end }}
+{{- end }}
+---
+# Public entry points: web and api, from the ingress controller (networkPolicy.ingressFrom) or, if that is empty,
+# from anywhere, on their HTTP ports only.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "agentsearch.fullname" . }}-public-ingress
+  labels: {{- include "agentsearch.labels" (dict "root" . "name" "networkpolicy") | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: {{- toYaml $inst | nindent 6 }}
+    matchExpressions: [{key: app.kubernetes.io/component, operator: In, values: [api, web]}]
+  policyTypes: [Ingress]
+  ingress:
+    - ports: [{port: 8180}, {port: 3000}]
+      {{- with $np.ingressFrom }}
+      from: {{- toYaml . | nindent 8 }}
+      {{- end }}
+{{- /* internal services: accept only from the backend pods that use them */}}
+{{- range $svc := list (list "gateway" 8090) (list "postgres" 5432) (list "valkey" 6379) (list "opensearch" 9200) }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "agentsearch.fullname" $root }}-{{ index $svc 0 }}-ingress
+  labels: {{- include "agentsearch.labels" (dict "root" $root "name" "networkpolicy") | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: {{- toYaml (merge (dict "app.kubernetes.io/component" (index $svc 0)) $inst) | nindent 6 }}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - {{- include "agentsearch.np.peer" (dict "root" $root "label" "agentsearch.sn126.com/db-client") | nindent 10 }}
+      ports: [{port: {{ index $svc 1 }}}]
+{{- end }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "agentsearch.fullname" . }}-tei-ingress
+  labels: {{- include "agentsearch.labels" (dict "root" . "name" "networkpolicy") | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: {{- toYaml (merge (dict "agentsearch.sn126.com/tei" "true") $inst) | nindent 6 }}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        {{- range $c := list "api" "worker" "projector" }}
+        - {{- include "agentsearch.np.peer" (dict "root" $root "component" $c) | nindent 10 }}
+        {{- end }}
+      ports: [{port: 8080}]
+{{- end }}

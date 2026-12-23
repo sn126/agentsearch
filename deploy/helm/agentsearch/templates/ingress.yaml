@@ -1,0 +1,35 @@
+{{- if .Values.ingress.enabled }}
+{{- $api := include "agentsearch.component" (dict "root" . "name" "api") -}}
+{{- $web := include "agentsearch.component" (dict "root" . "name" "web") -}}
+{{- $base := include "agentsearch.basePath" . -}}
+# One origin: API paths to the api service, everything else to web (same split as the compose edge proxy).
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ include "agentsearch.fullname" . }}
+  labels: {{- include "agentsearch.labels" (dict "root" . "name" "ingress") | nindent 4 }}
+  {{- with .Values.ingress.annotations }}
+  annotations: {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  {{- with .Values.ingress.className }}
+  ingressClassName: {{ . }}
+  {{- end }}
+  {{- if .Values.ingress.tls.secretName }}
+  tls:
+    - hosts: [{{ .Values.ingress.host | quote }}]
+      secretName: {{ .Values.ingress.tls.secretName }}
+  {{- end }}
+  rules:
+    - host: {{ .Values.ingress.host | quote }}
+      http:
+        paths:
+          {{- range $p := list (list "/v1" "Prefix") (list "/scim" "Prefix") (list "/docs" "Prefix") (list "/openapi.json" "Exact") (list "/llms.txt" "Exact") (list "/healthz" "Exact") }}
+          - path: {{ $base }}{{ index $p 0 }}
+            pathType: {{ index $p 1 }}
+            backend: {service: {name: {{ $api }}, port: {name: http}}}
+          {{- end }}
+          - path: {{ default "/" $base }}
+            pathType: Prefix
+            backend: {service: {name: {{ $web }}, port: {name: http}}}
+{{- end }}

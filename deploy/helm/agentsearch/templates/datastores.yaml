@@ -1,0 +1,231 @@
+{{- /* Bundled Postgres, Valkey and OpenSearch, plus the shared data volume. Each optional. */}}
+{{- $root := . -}}
+{{- if .Values.database.bundled.enabled }}
+{{- $ctx := dict "root" . "name" "postgres" }}
+{{- $p := .Values.database.bundled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "agentsearch.component" $ctx }}-init
+  labels: {{- include "agentsearch.labels" $ctx | nindent 4 }}
+data:
+  # Same script as deploy/prod/postgres-init.sh (drift-checked by deploy/helm/test_chart.py): roles, database,
+  # extensions. Runs once, on an empty data directory.
+  00-init.sh: {{ .Files.Get "files/postgres-init.sh" | quote }}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "agentsearch.component" $ctx }}
+  labels: {{- include "agentsearch.labels" $ctx | nindent 4 }}
+spec:
+  serviceName: {{ include "agentsearch.component" $ctx }}
+  replicas: 1
+  selector:
+    matchLabels: {{- include "agentsearch.selectorLabels" $ctx | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "agentsearch.podLabels" $ctx | nindent 8 }}
+    spec:
+      {{- include "agentsearch.podCommon" . | nindent 6 }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+      containers:
+        - name: postgres
+          image: {{ include "agentsearch.image" (dict "root" . "img" $p.image) }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args: {{ toJson (concat (list "postgres") $p.args) }}
+          env:
+            - {name: PGDATA, value: /var/lib/postgresql/data/pgdata}
+            - name: POSTGRES_PASSWORD
+              valueFrom: {secretKeyRef: {name: {{ include "agentsearch.secretName" . | quote }}, key: AS_PG_SUPERUSER_PASSWORD}}
+            - name: AS_PG_SYSTEM_PASSWORD
+              valueFrom: {secretKeyRef: {name: {{ include "agentsearch.secretName" . | quote }}, key: AS_PG_SYSTEM_PASSWORD}}
+            - name: AS_PG_APP_PASSWORD
+              valueFrom: {secretKeyRef: {name: {{ include "agentsearch.secretName" . | quote }}, key: AS_PG_APP_PASSWORD}}
+          securityContext: {{- toYaml .Values.containerSecurityContext | nindent 12 }}
+          resources: {{- toYaml $p.resources | nindent 12 }}
+          ports: [{name: postgres, containerPort: 5432}]
+          startupProbe:
+            exec: {command: ["pg_isready", "-U", "postgres", "-h", "127.0.0.1"]}
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            exec: {command: ["pg_isready", "-U", "postgres", "-h", "127.0.0.1"]}
+            periodSeconds: 10
+          livenessProbe:
+            exec: {command: ["pg_isready", "-U", "postgres", "-h", "127.0.0.1"]}
+            periodSeconds: 30
+            failureThreshold: 3
+          volumeMounts:
+            - {name: data, mountPath: /var/lib/postgresql/data}
+            - {name: init, mountPath: /docker-entrypoint-initdb.d, readOnly: true}
+            - {name: run, mountPath: /var/run/postgresql}
+            - {name: tmp, mountPath: /tmp}
+            - {name: shm, mountPath: /dev/shm}
+      volumes:
+        - name: init
+          configMap: {name: {{ include "agentsearch.component" $ctx }}-init, defaultMode: 0555}
+        - {name: run, emptyDir: {}}
+        - {name: tmp, emptyDir: {}}
+        - {name: shm, emptyDir: {medium: Memory, sizeLimit: 128Mi}}
+        {{- if $p.persistence.existingClaim }}
+        - name: data
+          persistentVolumeClaim: {claimName: {{ $p.persistence.existingClaim }}}
+        {{- end }}
+  {{- if not $p.persistence.existingClaim }}
+  volumeClaimTemplates:
+    - metadata: {name: data}
+      spec:
+        accessModes: [ReadWriteOnce]
+        {{- with (default .Values.global.storageClass $p.persistence.storageClass) }}
+        storageClassName: {{ . }}
+        {{- end }}
+        resources: {requests: {storage: {{ $p.persistence.size }}}}
+  {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "agentsearch.component" $ctx }}
+  labels: {{- include "agentsearch.labels" $ctx | nindent 4 }}
+spec:
+  selector: {{- include "agentsearch.selectorLabels" $ctx | nindent 4 }}
+  ports: [{name: postgres, port: 5432, targetPort: postgres}]
+{{- end }}
+{{- if .Values.valkey.bundled }}
+{{- $ctx := dict "root" . "name" "valkey" }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "agentsearch.component" $ctx }}
+  labels: {{- include "agentsearch.labels" $ctx | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {{- include "agentsearch.selectorLabels" $ctx | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "agentsearch.podLabels" $ctx | nindent 8 }}
+    spec:
+      {{- include "agentsearch.podCommon" . | nindent 6 }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+      containers:
+        - name: valkey
+          image: {{ include "agentsearch.image" (dict "root" . "img" .Values.valkey.image) }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          # Caches and run streams only: no persistence (as in compose).
+          args: ["valkey-server", "--save", "", "--appendonly", "no"]
+          securityContext: {{- toYaml .Values.containerSecurityContext | nindent 12 }}
+          resources: {{- toYaml .Values.valkey.resources | nindent 12 }}
+          ports: [{name: valkey, containerPort: 6379}]
+          readinessProbe:
+            exec: {command: ["valkey-cli", "ping"]}
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket: {port: valkey}
+            periodSeconds: 30
+          volumeMounts: [{name: data, mountPath: /data}]
+      volumes: [{name: data, emptyDir: {}}]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "agentsearch.component" $ctx }}
+  labels: {{- include "agentsearch.labels" $ctx | nindent 4 }}
+spec:
+  selector: {{- include "agentsearch.selectorLabels" $ctx | nindent 4 }}
+  ports: [{name: valkey, port: 6379, targetPort: valkey}]
+{{- end }}
+{{- if and .Values.opensearch.enabled (not .Values.opensearch.external.url) }}
+{{- $ctx := dict "root" . "name" "opensearch" }}
+{{- $o := .Values.opensearch }}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "agentsearch.component" $ctx }}
+  labels: {{- include "agentsearch.labels" $ctx | nindent 4 }}
+spec:
+  serviceName: {{ include "agentsearch.component" $ctx }}
+  replicas: 1
+  selector:
+    matchLabels: {{- include "agentsearch.selectorLabels" $ctx | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "agentsearch.podLabels" $ctx | nindent 8 }}
+    spec:
+      {{- include "agentsearch.podCommon" . | nindent 6 }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+      containers:
+        - name: opensearch
+          image: {{ include "agentsearch.image" (dict "root" . "img" $o.image) }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          env:
+            - {name: discovery.type, value: single-node}
+            - {name: DISABLE_SECURITY_PLUGIN, value: "true"}
+            - {name: DISABLE_INSTALL_DEMO_CONFIG, value: "true"}
+            - {name: OPENSEARCH_JAVA_OPTS, value: {{ $o.javaOpts | quote }}}
+            # no vm.max_map_count tuning needed (restricted pods cannot run a privileged sysctl init container)
+            - {name: node.store.allow_mmap, value: "false"}
+          # OpenSearch writes its config and logs under /usr/share/opensearch: no read-only root here.
+          securityContext:
+            {{- toYaml .Values.containerSecurityContext | nindent 12 }}
+            readOnlyRootFilesystem: false
+          resources: {{- toYaml $o.resources | nindent 12 }}
+          ports: [{name: http, containerPort: 9200}]
+          startupProbe:
+            httpGet: {path: /_cluster/health, port: http}
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: {path: /_cluster/health, port: http}
+            periodSeconds: 15
+          volumeMounts: [{name: data, mountPath: /usr/share/opensearch/data}]
+  volumeClaimTemplates:
+    - metadata: {name: data}
+      spec:
+        accessModes: [ReadWriteOnce]
+        {{- with (default .Values.global.storageClass $o.persistence.storageClass) }}
+        storageClassName: {{ . }}
+        {{- end }}
+        resources: {requests: {storage: {{ $o.persistence.size }}}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "agentsearch.component" $ctx }}
+  labels: {{- include "agentsearch.labels" $ctx | nindent 4 }}
+spec:
+  selector: {{- include "agentsearch.selectorLabels" $ctx | nindent 4 }}
+  ports: [{name: http, port: 9200, targetPort: http}]
+{{- end }}
+{{- if and .Values.persistence.enabled (not .Values.persistence.existingClaim) }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "agentsearch.component" (dict "root" . "name" "data") }}
+  labels: {{- include "agentsearch.labels" (dict "root" . "name" "data") | nindent 4 }}
+  annotations:
+    # documents' staged batches and files-connector folders: keep them if the release is uninstalled
+    helm.sh/resource-policy: keep
+spec:
+  accessModes: {{ toJson .Values.persistence.accessModes }}
+  {{- with (default .Values.global.storageClass .Values.persistence.storageClass) }}
+  storageClassName: {{ . }}
+  {{- end }}
+  resources: {requests: {storage: {{ .Values.persistence.size }}}}
+{{- end }}

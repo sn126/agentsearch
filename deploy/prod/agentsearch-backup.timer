@@ -1,0 +1,11 @@
+# /etc/systemd/system/agentsearch-backup.timer: 03:30 local time, before the 04:30 unattended-upgrade reboots.
+[Unit]
+Description=agentsearch nightly backup at 03:30
+
+[Timer]
+OnCalendar=*-*-* 03:30:00
+Persistent=true
+RandomizedDelaySec=60
+
+[Install]
+WantedBy=timers.target

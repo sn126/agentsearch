@@ -1,0 +1,239 @@
+{
+ "model": "llama-3.3-70b",
+ "provider": "openai_compat",
+ "source": "synthetic: vLLM Chat Completions shapes (tool parser llama3_json, guided decoding)",
+ "discover": {
+  "models": {
+   "object": "list",
+   "data": [
+    {
+     "id": "meta-llama/Llama-3.3-70B-Instruct",
+     "object": "model",
+     "owned_by": "vllm",
+     "max_model_len": 131072
+    }
+   ]
+  }
+ },
+ "responses": {
+  "text": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "id": "chatcmpl-001",
+    "object": "chat.completion",
+    "created": 1797360001,
+    "model": "meta-llama/Llama-3.3-70B-Instruct",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "pong",
+       "tool_calls": [],
+       "reasoning_content": null
+      },
+      "finish_reason": "stop",
+      "logprobs": null,
+      "stop_reason": null
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 40,
+     "completion_tokens": 12,
+     "total_tokens": 52,
+     "prompt_tokens_details": null
+    }
+   }
+  },
+  "tool": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "id": "chatcmpl-002",
+    "object": "chat.completion",
+    "created": 1797360002,
+    "model": "meta-llama/Llama-3.3-70B-Instruct",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": null,
+       "tool_calls": [
+        {
+         "id": "chatcmpl-tool-a1",
+         "type": "function",
+         "index": 0,
+         "function": {
+          "name": "get_weather",
+          "arguments": "{\"city\": \"Paris\"}"
+         }
+        }
+       ],
+       "reasoning_content": null
+      },
+      "finish_reason": "tool_calls",
+      "logprobs": null,
+      "stop_reason": null
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 40,
+     "completion_tokens": 12,
+     "total_tokens": 52,
+     "prompt_tokens_details": null
+    }
+   }
+  },
+  "tool_result": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "id": "chatcmpl-003",
+    "object": "chat.completion",
+    "created": 1797360003,
+    "model": "meta-llama/Llama-3.3-70B-Instruct",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "The weather in Paris is 17°C with light rain.",
+       "tool_calls": [],
+       "reasoning_content": null
+      },
+      "finish_reason": "stop",
+      "logprobs": null,
+      "stop_reason": null
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 40,
+     "completion_tokens": 12,
+     "total_tokens": 52,
+     "prompt_tokens_details": null
+    }
+   }
+  },
+  "parallel": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "id": "chatcmpl-004",
+    "object": "chat.completion",
+    "created": 1797360004,
+    "model": "meta-llama/Llama-3.3-70B-Instruct",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": null,
+       "tool_calls": [
+        {
+         "id": "chatcmpl-tool-b1",
+         "type": "function",
+         "index": 0,
+         "function": {
+          "name": "get_weather",
+          "arguments": "{\"city\": \"Paris\"}"
+         }
+        },
+        {
+         "id": "chatcmpl-tool-b2",
+         "type": "function",
+         "index": 1,
+         "function": {
+          "name": "get_weather",
+          "arguments": "{\"city\": \"Tokyo\"}"
+         }
+        }
+       ],
+       "reasoning_content": null
+      },
+      "finish_reason": "tool_calls",
+      "logprobs": null,
+      "stop_reason": null
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 40,
+     "completion_tokens": 12,
+     "total_tokens": 52,
+     "prompt_tokens_details": null
+    }
+   }
+  },
+  "agent": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "id": "chatcmpl-005",
+    "object": "chat.completion",
+    "created": 1797360005,
+    "model": "meta-llama/Llama-3.3-70B-Instruct",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": null,
+       "tool_calls": [
+        {
+         "id": "chatcmpl-tool-c1",
+         "type": "function",
+         "index": 0,
+         "function": {
+          "name": "search",
+          "arguments": "{\"objective\": \"enterprise customer refund policy\", \"queries\": [\"refund policy enterprise\"]}"
+         }
+        }
+       ],
+       "reasoning_content": null
+      },
+      "finish_reason": "tool_calls",
+      "logprobs": null,
+      "stop_reason": null
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 40,
+     "completion_tokens": 12,
+     "total_tokens": 52,
+     "prompt_tokens_details": null
+    }
+   }
+  },
+  "structured": {
+   "status": 200,
+   "content_type": "application/json",
+   "body": {
+    "id": "chatcmpl-006",
+    "object": "chat.completion",
+    "created": 1797360006,
+    "model": "meta-llama/Llama-3.3-70B-Instruct",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "{\"doc_type\": \"invoice\", \"number\": \"INV-1042\", \"amount\": 1250, \"currency\": \"EUR\", \"parties\": [\"Acme GmbH\", \"Globex Ltd\"]}",
+       "tool_calls": [],
+       "reasoning_content": null
+      },
+      "finish_reason": "stop",
+      "logprobs": null,
+      "stop_reason": null
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 40,
+     "completion_tokens": 12,
+     "total_tokens": 52,
+     "prompt_tokens_details": null
+    }
+   }
+  }
+ }
+}

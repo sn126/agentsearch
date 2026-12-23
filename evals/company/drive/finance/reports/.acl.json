@@ -1,0 +1,1 @@
+{"principals": ["group:finance", "group:exec"], "deny": ["group:finance-ap"]}

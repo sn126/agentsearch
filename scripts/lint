@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Python lint (ruff) for backend and connectors; config lives in each pyproject.toml. Never reformats.
+#   scripts/lint          check only (what CI runs)
+#   scripts/lint --fix    apply ruff's safe autofixes (import order, unused imports/noqa), then re-check
+set -euo pipefail
+cd "$(dirname "$0")/.."
+FIX=(); [ "${1:-}" = "--fix" ] && FIX=(--fix)
+rc=0
+for d in backend connectors; do
+  echo "ruff: $d"
+  (cd "$d" && uv run ruff check ${FIX[@]+"${FIX[@]}"} src tests) || rc=1
+done
+exit $rc

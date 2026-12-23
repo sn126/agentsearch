@@ -1,0 +1,9 @@
+Copyright 2026 sn126, Inc.
+
+Commercial licence: all rights reserved.
+
+The files in this directory (and in backend/tests/ee) are the commercial "ee" pack. They are NOT
+covered by the Apache License 2.0 that applies to the rest of this repository (see /LICENSE).
+Use, copying, modification or distribution requires a separate written commercial licence from sn126, Inc.
+
+For licence terms, contact sn126, Inc. (https://sn126.com).

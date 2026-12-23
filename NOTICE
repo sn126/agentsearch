@@ -1,0 +1,7 @@
+agentsearch, a project of sn126, Inc.
+Copyright 2026 sn126, Inc.
+
+The core of this repository is licensed under the Apache License, Version 2.0 (see LICENSE).
+The directories backend/src/agentsearch/ee and backend/tests/ee are under a separate commercial
+licence (see the LICENSE file in each); they are not covered by the Apache License.
+Third-party components and their licences are listed in the SBOM produced by scripts/licence.

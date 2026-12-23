@@ -1,0 +1,79 @@
+{
+  "_comment": "SharePoint/OneDrive leak fixture, Graph v1.0 permission shapes. Topologies: three-deep nested Entra groups (Auditors in FinReports in Finance), SharePoint site groups holding a security-group claim, a Microsoft 365 group claim, an Everyone-except-external claim and an M365 owners claim, broken inheritance (reports/, board/, single files), an organization link, an anonymous link, a specific-people link to a guest, an expired link, a user permission without an email (object id only), a user whose UPN and mail differ, a OneDrive file shared with a colleague. Ground truth: the fake server's can_read (what SharePoint lets the signed-in user open; anonymous links grant only link holders).",
+  "tenant_id": "72f988bf-0000-0000-0000-000000000001",
+  "client_id": "0a0b0c0d-0000-0000-0000-000000000002",
+  "client_secret": "fixture-secret-value",
+  "org_domains": ["contoso.example"],
+  "users": [
+    {"id": "a0000000-0000-0000-0000-000000000001", "upn": "alice@contoso.example", "mail": "alice@contoso.example"},
+    {"id": "a0000000-0000-0000-0000-000000000002", "upn": "bob@contoso.example", "mail": "bob@contoso.example"},
+    {"id": "a0000000-0000-0000-0000-000000000003", "upn": "carol@contoso.example", "mail": "carol@contoso.example"},
+    {"id": "a0000000-0000-0000-0000-000000000004", "upn": "dave@contoso.example", "mail": "dave@contoso.example"},
+    {"id": "a0000000-0000-0000-0000-000000000005", "upn": "erin@contoso.example", "mail": "erin@contoso.example"},
+    {"id": "a0000000-0000-0000-0000-000000000006", "upn": "gwen_partner.example#EXT#@contoso.onmicrosoft.com", "mail": "gwen@partner.example", "userType": "Guest"},
+    {"id": "a0000000-0000-0000-0000-000000000007", "upn": "olga@contoso.example", "mail": "olga@contoso.example"},
+    {"id": "a0000000-0000-0000-0000-000000000008", "upn": "hford@contoso.example", "mail": "henry.ford@contoso.example"}
+  ],
+  "groups": [
+    {"id": "g0000000-0000-0000-0000-00000000f1a0", "displayName": "Finance", "mail": "finance@contoso.example", "members": ["a0000000-0000-0000-0000-000000000001", "g0000000-0000-0000-0000-00000000f1b0"]},
+    {"id": "g0000000-0000-0000-0000-00000000f1b0", "displayName": "FinReports", "members": ["a0000000-0000-0000-0000-000000000002", "g0000000-0000-0000-0000-00000000f1c0"]},
+    {"id": "g0000000-0000-0000-0000-00000000f1c0", "displayName": "Auditors", "members": ["a0000000-0000-0000-0000-000000000003"]},
+    {"id": "g0000000-0000-0000-0000-000000000a11", "displayName": "HR", "members": ["a0000000-0000-0000-0000-000000000004", "a0000000-0000-0000-0000-000000000008"]},
+    {"id": "g0000000-0000-0000-0000-0000000000a5", "displayName": "Project X", "mail": "projectx@contoso.example", "members": ["a0000000-0000-0000-0000-000000000005"]}
+  ],
+  "sites": [
+    {
+      "id": "contoso.sharepoint.com,5c1a0000-0000-0000-0000-000000000001,7e3b0000-0000-0000-0000-000000000001",
+      "url": "https://contoso.sharepoint.com/sites/finance",
+      "name": "Finance",
+      "groups": {
+        "3": {"title": "Finance Owners", "members": [{"LoginName": "i:0#.f|membership|alice@contoso.example", "Email": "alice@contoso.example", "PrincipalType": 1}]},
+        "4": {"title": "Finance Visitors", "members": [{"LoginName": "c:0t.c|tenant|g0000000-0000-0000-0000-00000000f1a0", "PrincipalType": 4}]},
+        "5": {"title": "Finance Members", "members": [{"LoginName": "c:0o.c|federateddirectoryclaimprovider|g0000000-0000-0000-0000-0000000000a5", "PrincipalType": 4}, {"LoginName": "i:0#.f|membership|hford@contoso.example", "Email": "henry.ford@contoso.example", "PrincipalType": 1}]},
+        "6": {"title": "All staff", "members": [{"LoginName": "c:0-.f|rolemanager|spo-grid-all-users/72f988bf-0000-0000-0000-000000000001", "PrincipalType": 4}]}
+      },
+      "drives": [{
+        "id": "b!fin0000000000000000000000000000000000000001",
+        "name": "Documents",
+        "root": {"name": "root",
+          "perms": [
+            {"roles": ["owner"], "grantedToV2": {"siteGroup": {"id": "3", "displayName": "Finance Owners", "loginName": "Finance Owners"}}},
+            {"roles": ["read"], "grantedToV2": {"siteGroup": {"id": "4", "displayName": "Finance Visitors", "loginName": "Finance Visitors"}}}
+          ],
+          "children": [
+            {"name": "budget", "children": [
+              {"name": "budget.txt", "text": "Finance budget 2027 with capex and opex for every department."}
+            ]},
+            {"name": "reports", "inherit": false,
+             "perms": [{"roles": ["read"], "grantedToV2": {"group": {"id": "g0000000-0000-0000-0000-00000000f1b0", "displayName": "FinReports"}, "siteUser": {"loginName": "c:0t.c|tenant|g0000000-0000-0000-0000-00000000f1b0"}}}],
+             "children": [
+               {"name": "q4.txt", "text": "Q4 report for the reports team and auditors (nested)."},
+               {"name": "q4-draft.txt", "perms": [{"roles": ["write"], "grantedToV2": {"user": {"id": "a0000000-0000-0000-0000-000000000001", "email": "alice@contoso.example", "displayName": "Alice"}}}], "text": "Q4 draft: reports team plus Alice directly."}
+             ]},
+            {"name": "board", "inherit": false,
+             "perms": [{"roles": ["owner"], "grantedToV2": {"siteGroup": {"id": "3", "displayName": "Finance Owners"}}}],
+             "children": [
+               {"name": "minutes.txt", "perms": [{"roles": ["read"], "link": {"scope": "anonymous", "type": "view", "webUrl": "https://contoso.sharepoint.com/:t:/s/finance/anon"}}], "text": "Board minutes; someone made an anyone-with-the-link URL."}
+             ]},
+            {"name": "all-hands.txt", "inherit": false, "perms": [{"roles": ["read"], "link": {"scope": "organization", "type": "view"}}], "text": "All-hands deck shared with the whole organization by link."},
+            {"name": "partner.txt", "inherit": false, "perms": [{"roles": ["read"], "link": {"scope": "users", "type": "view"}, "grantedToIdentitiesV2": [{"user": {"id": "a0000000-0000-0000-0000-000000000006", "email": "gwen@partner.example", "displayName": "Gwen (guest)"}}, {"user": {"id": "a0000000-0000-0000-0000-000000000002", "email": "bob@contoso.example"}}]}], "text": "Partner pricing shared with Gwen (a guest) and Bob."},
+            {"name": "everyone.txt", "inherit": false, "perms": [{"roles": ["read"], "grantedToV2": {"siteGroup": {"id": "6", "displayName": "All staff"}}}], "text": "Published through a SharePoint group holding Everyone except external users."},
+            {"name": "olga.txt", "inherit": false, "perms": [{"roles": ["read"], "grantedToV2": {"user": {"id": "a0000000-0000-0000-0000-000000000007", "displayName": "Olga"}}}], "text": "Shared with Olga; the permission carries only her object id."},
+            {"name": "henry.txt", "inherit": false, "perms": [{"roles": ["read"], "grantedToV2": {"user": {"id": "a0000000-0000-0000-0000-000000000008", "email": "henry.ford@contoso.example"}, "siteUser": {"loginName": "i:0#.f|membership|hford@contoso.example", "email": "henry.ford@contoso.example"}}}], "text": "Henry's UPN and mail differ."},
+            {"name": "expired.txt", "inherit": false, "perms": [{"roles": ["owner"], "grantedToV2": {"siteGroup": {"id": "3"}}}, {"roles": ["read"], "expirationDateTime": "2025-01-01T00:00:00Z", "link": {"scope": "users", "type": "view"}, "grantedToIdentitiesV2": [{"user": {"id": "a0000000-0000-0000-0000-000000000004", "email": "dave@contoso.example"}}]}], "text": "A link for Dave that expired."},
+            {"name": "m365.txt", "inherit": false, "perms": [{"roles": ["write"], "grantedToV2": {"siteGroup": {"id": "5", "displayName": "Finance Members"}}}], "text": "Members group: the Project X Microsoft 365 group and Henry."},
+            {"name": "owners-claim.txt", "inherit": false, "perms": [{"roles": ["read"], "grantedToV2": {"siteUser": {"loginName": "c:0o.c|federateddirectoryclaimprovider|g0000000-0000-0000-0000-0000000000a5_o"}}}], "text": "Granted to the owners of the Project X group (not expanded)."},
+            {"name": "logo.png", "mime": "image/png", "text": "png"}
+          ]}
+      }]
+    }
+  ],
+  "onedrive": [
+    {"user": "a0000000-0000-0000-0000-000000000002", "drive": {"id": "b!od00000000000000000000000000000000000000bob", "name": "OneDrive", "root": {"name": "root",
+      "perms": [{"roles": ["owner"], "grantedToV2": {"user": {"id": "a0000000-0000-0000-0000-000000000002", "email": "bob@contoso.example"}}}],
+      "children": [
+        {"name": "notes.txt", "perms": [{"roles": ["read"], "link": {"scope": "users", "type": "view"}, "grantedToIdentitiesV2": [{"user": {"id": "a0000000-0000-0000-0000-000000000003", "email": "carol@contoso.example"}}]}], "text": "Bob's notes shared with Carol."},
+        {"name": "private.txt", "text": "Bob's private file."}
+      ]}}}
+  ]
+}

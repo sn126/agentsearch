@@ -1,0 +1,8 @@
+# Managed or existing Postgres >= 17 instead of the bundled container (docs/install.md, "External Postgres").
+#   COMPOSE_FILE=deploy/prod/compose.yaml:deploy/prod/compose.external-db.yaml
+# and in the env file: AS_DATABASE_URL, AS_SYSTEM_DATABASE_URL (roles as_app and as_system), AS_PG_SSLMODE /
+# AS_PG_SSLROOTCERT for TLS. The bundled postgres service no longer starts (it moves to a profile nobody enables),
+# and the app services stop waiting for it (their depends_on is `required: false`).
+services:
+  postgres:
+    profiles: [bundled-postgres]

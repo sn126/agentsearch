@@ -1,0 +1,32 @@
+{
+  "_comment": "Licence of every container image, Postgres extension and model-weight set named in deploy/. The gate fails on an image or model that is not listed here, so a new one needs a licence decision. 'image' keys are repositories without tag; 'model' keys are Hugging Face ids. Verified 2026-12-15 against each project's repository licence file / model card.",
+  "image": {
+    "postgres": {"licence": "PostgreSQL", "source": "https://www.postgresql.org/about/licence/"},
+    "opensearchproject/opensearch": {"licence": "Apache-2.0", "source": "https://github.com/opensearch-project/OpenSearch/blob/main/LICENSE.txt"},
+    "valkey/valkey": {"licence": "BSD-3-Clause", "source": "https://github.com/valkey-io/valkey/blob/unstable/COPYING"},
+    "ghcr.io/huggingface/text-embeddings-inference": {"licence": "Apache-2.0", "source": "https://github.com/huggingface/text-embeddings-inference/blob/main/LICENSE"},
+    "ghcr.io/navikt/mock-oauth2-server": {"licence": "MIT", "source": "https://github.com/navikt/mock-oauth2-server/blob/master/LICENSE.md"},
+    "node": {"licence": "MIT", "source": "https://github.com/nodejs/node/blob/main/LICENSE", "note": "Debian bookworm-slim userland underneath: mixed distro licences, shipped as an aggregate (not linked into the product)"},
+    "python": {"licence": "PSF-2.0", "source": "https://docs.python.org/3/license.html", "note": "Debian bookworm-slim userland underneath: mixed distro licences, shipped as an aggregate (not linked into the product)"},
+    "caddy": {"licence": "Apache-2.0", "source": "https://github.com/caddyserver/caddy/blob/master/LICENSE", "note": "optional edge proxy of the single-host compose (profile edge)"},
+    "alpine": {"licence": "MIT", "source": "https://gitlab.alpinelinux.org/alpine/aports", "note": "test_only: base of the Samba test image deploy/samba-test (musl MIT; busybox GPL-2.0 userland as an aggregate); never shipped"}
+  },
+  "extension": {
+    "pgvector": {"licence": "PostgreSQL", "source": "https://github.com/pgvector/pgvector/blob/master/LICENSE", "note": "PGDG package postgresql-17-pgvector in deploy/postgres/Dockerfile"},
+    "pg_textsearch": {"licence": "PostgreSQL", "source": "https://github.com/timescale/pg_textsearch/blob/main/LICENSE", "note": "Timescale release .deb v1.6.1, sha256-pinned in deploy/postgres/Dockerfile"}
+  },
+  "model": {
+    "BAAI/bge-small-en-v1.5": {"licence": "MIT", "source": "https://huggingface.co/BAAI/bge-small-en-v1.5"},
+    "BAAI/bge-reranker-base": {"licence": "MIT", "source": "https://huggingface.co/BAAI/bge-reranker-base"},
+    "cross-encoder/ms-marco-MiniLM-L-6-v2": {"licence": "Apache-2.0", "source": "https://huggingface.co/cross-encoder/ms-marco-MiniLM-L-6-v2"},
+    "urchade/gliner_medium-v2.1": {"licence": "Apache-2.0", "source": "https://huggingface.co/urchade/gliner_medium-v2.1", "note": "optional fact-layer T0 party NER (AS_FACTS_GLINER_MODEL, `pip install gliner`); encoder microsoft/deberta-v3-base. Checked 2026-12-17"},
+    "microsoft/deberta-v3-base": {"licence": "MIT", "source": "https://huggingface.co/microsoft/deberta-v3-base", "note": "encoder under urchade/gliner_medium-v2.1"}
+  },
+  "library": {
+    "_comment": "Security-relevant libraries with an explicit licence decision; also checked automatically through the Python/npm SBOM. Not referenced by deploy/.",
+    "tink": {"licence": "Apache-2.0", "source": "https://github.com/tink-crypto/tink-py/blob/main/LICENSE", "note": "Google Tink (PyPI 'tink') for envelope encryption of stored secrets; pulls in absl-py and bazel-runfiles (both Apache-2.0)"}
+  },
+  "package": {
+    "samba": {"licence": "GPL-3.0-or-later", "source": "https://www.samba.org/samba/docs/GPL.html", "note": "test_only: deploy/samba-test, started by scripts/ci (compose profile samba) for the SMB connector test; never shipped"}
+  }
+}

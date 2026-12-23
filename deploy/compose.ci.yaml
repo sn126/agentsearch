@@ -1,0 +1,64 @@
+# Throwaway infrastructure for scripts/ci (project "agentsearch-ci"): same services as deploy/compose.yaml on their
+# own ports and volumes, so a CI run never touches the dev stack. No named data volumes except the model cache:
+# postgres/opensearch data lives in the containers and goes away with `down -v`.
+#   TEI_IMAGE      text-embeddings-inference image; cpu-arm64-latest on Apple silicon, cpu-latest on x86
+#   AS_CI_HF_VOLUME  model cache volume (default agentsearch-ci_hf; set to agentsearch_hf to reuse the dev cache)
+name: agentsearch-ci
+services:
+  postgres:
+    # postgres:17 + pgvector + pg_textsearch (deploy/postgres/Dockerfile)
+    image: agentsearch-postgres:17
+    build: ./postgres
+    environment: {POSTGRES_PASSWORD: postgres}
+    ports: ["${CI_SLOT:-1}5433:5432"]
+    volumes: [./postgres-init.sql:/docker-entrypoint-initdb.d/00-init.sql:ro]
+    tmpfs: [/var/lib/postgresql/data]
+    command: ["postgres", "-c", "max_connections=300", "-c", "fsync=off", "-c", "shared_preload_libraries=pg_textsearch",
+              # TLS for the internal hop: the image's snakeoil cert (CN=localhost); tests use verify-full
+              "-c", "ssl=on", "-c", "ssl_cert_file=/etc/ssl/certs/ssl-cert-snakeoil.pem",
+              "-c", "ssl_key_file=/etc/ssl/private/ssl-cert-snakeoil.key"]
+    healthcheck: {test: ["CMD-SHELL", "pg_isready -U postgres"], interval: 2s, retries: 30}
+  opensearch:
+    # optional chunk index (scale profile); scripts/ci starts it by name so both backends stay tested
+    profiles: [opensearch]
+    image: opensearchproject/opensearch:3.3.0
+    environment:
+      discovery.type: single-node
+      DISABLE_SECURITY_PLUGIN: "true"
+      DISABLE_INSTALL_DEMO_CONFIG: "true"
+      OPENSEARCH_JAVA_OPTS: -Xms1g -Xmx1g
+    ports: ["${CI_SLOT:-1}9201:9200"]
+    healthcheck: {test: ["CMD-SHELL", "curl -sf localhost:9200/_cluster/health"], interval: 3s, retries: 60}
+  valkey:
+    image: valkey/valkey:8.1
+    ports: ["${CI_SLOT:-1}6380:6379"]
+  tei-embed:
+    image: ${TEI_IMAGE:-ghcr.io/huggingface/text-embeddings-inference:cpu-arm64-latest}
+    command: ["--model-id", "BAAI/bge-small-en-v1.5", "--max-client-batch-size", "64"]
+    ports: ["${CI_SLOT:-1}8081:80"]
+    volumes: [hf:/data]
+  tei-rerank:
+    image: ${TEI_IMAGE:-ghcr.io/huggingface/text-embeddings-inference:cpu-arm64-latest}
+    command: ["--model-id", "BAAI/bge-reranker-base", "--max-client-batch-size", "128"]
+    ports: ["${CI_SLOT:-1}8082:80"]
+    volumes: [hf:/data]
+  tei-rerank-fast:
+    image: ${TEI_IMAGE:-ghcr.io/huggingface/text-embeddings-inference:cpu-arm64-latest}
+    command: ["--model-id", "cross-encoder/ms-marco-MiniLM-L-6-v2", "--max-client-batch-size", "128"]
+    ports: ["${CI_SLOT:-1}8083:80"]
+    volumes: [hf:/data]
+  mock-oidc:
+    image: ghcr.io/navikt/mock-oauth2-server:8.0.1
+    environment: {SERVER_PORT: "8080", JSON_CONFIG_PATH: /config/mock-oidc.json}
+    ports: ["${CI_SLOT:-1}8085:8080"]
+    volumes: [./mock-oidc.json:/config/mock-oidc.json:ro]
+  samba:
+    # TEST-ONLY SMB file server for the SMB/NTFS connector tests (connectors/tests/test_smb_samba.py). Samba is
+    # GPL-3.0: built locally from deploy/samba-test, never shipped (licence gate: test-only allowlist entry).
+    profiles: [samba]
+    image: agentsearch-samba-test:latest
+    build: ./samba-test
+    ports: ["${CI_SLOT:-1}1445:445"]
+    tmpfs: [/srv/docs]
+volumes:
+  hf: {name: "${AS_CI_HF_VOLUME:-agentsearch-ci_hf}"}

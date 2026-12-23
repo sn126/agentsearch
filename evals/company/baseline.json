@@ -1,0 +1,49 @@
+{
+ "recorded_at": "20261217T082001Z",
+ "note": "main (lite): re-recorded 2026-12-17 at the Sonnet 5.5 lite level (t1 preset, facts on): 0.625. The Dec 16 facts-on lite run scored 0.65. The earlier baseline (0.35, 2026-12-15) was the Opus-era lite. leak: unchanged.",
+ "main": {
+  "tier": "lite",
+  "accuracy": 0.625,
+  "cost_per_run": 0.04211315,
+  "by_shape": {
+   "semantic": {
+    "n": 17,
+    "accuracy": 1.0,
+    "value_accuracy": 1.0,
+    "citation_supported": 1.0,
+    "cited_gold_frac": 1.0
+   },
+   "enumeration": {
+    "n": 12,
+    "accuracy": 0.5833333333333334,
+    "set_precision": 1.0,
+    "set_recall": 1.0,
+    "set_f1": 1.0,
+    "n_set": 6,
+    "n_count": 6,
+    "n_amount": 3,
+    "count_exact": 1.0,
+    "amount_exact": 1.0,
+    "cited_gold_frac": 0.5555555555555556
+   },
+   "multihop": {
+    "n": 11,
+    "accuracy": 0.09090909090909091,
+    "set_precision": 1.0,
+    "set_recall": 1.0,
+    "set_f1": 1.0,
+    "n_set": 1,
+    "n_count": 1,
+    "n_amount": 0,
+    "count_exact": 1.0,
+    "amount_exact": null,
+    "cited_gold_frac": 0.0808080808080808
+   }
+  }
+ },
+ "leak": {
+  "tier": "base",
+  "controls_ok": 2,
+  "completed": 20
+ }
+}

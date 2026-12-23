@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Licence + SBOM gate: see scripts/licence_gate.py. Output (SBOM, licence tables) in build/licences/ (gitignored).
+set -euo pipefail
+cd "$(dirname "$0")/.."
+python3 scripts/licence_gate.py selftest
+exec python3 scripts/licence_gate.py "$@"

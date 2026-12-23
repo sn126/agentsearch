@@ -1,0 +1,71 @@
+{{- $v := .Values -}}
+{{- $os := include "agentsearch.opensearchOn" . -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "agentsearch.fullname" . }}
+  labels: {{- include "agentsearch.labels" (dict "root" . "name" "config") | nindent 4 }}
+data:
+  # Non-secret settings of every backend pod (backend/src/agentsearch/config.py). Secrets come from the Secret.
+  AS_PUBLIC_URL: {{ $v.publicUrl | quote }}
+  AS_CORS_ORIGINS: {{ default $v.publicUrl $v.corsOrigins | quote }}
+  AS_API_HOST: "0.0.0.0"
+  AS_API_PORT: "8180"
+  AS_GATEWAY_PORT: "8090"
+  AS_LLM_GATEWAY_URL: {{ printf "http://%s:8090" (include "agentsearch.component" (dict "root" . "name" "gateway")) | quote }}
+  AS_VALKEY_URL: {{ include "agentsearch.valkeyUrl" . | quote }}
+  {{- if and $v.valkey.external.caConfigMap (not $v.valkey.bundled) }}
+  AS_VALKEY_CA_FILE: /etc/agentsearch/valkey-ca/ca.crt
+  {{- end }}
+  AS_TEI_EMBED_URL: {{ include "agentsearch.teiUrl" (dict "root" . "name" "tei-embed") | quote }}
+  AS_TEI_RERANK_FAST_URL: {{ include "agentsearch.teiUrl" (dict "root" . "name" "tei-rerank-fast") | quote }}
+  {{- if $v.tei.rerank.enabled }}
+  AS_TEI_RERANK_URL: {{ include "agentsearch.teiUrl" (dict "root" . "name" "tei-rerank") | quote }}
+  {{- else }}
+  # bge-reranker-base not deployed: both rerank roles use the MiniLM server
+  AS_TEI_RERANK_URL: {{ include "agentsearch.teiUrl" (dict "root" . "name" "tei-rerank-fast") | quote }}
+  {{- end }}
+  AS_SEARCH_BACKEND: {{ $v.config.searchBackend | quote }}
+  AS_INDEX_BACKENDS: {{ ternary "postgres,opensearch" "postgres" (eq $os "true") | quote }}
+  {{- if eq $os "true" }}
+  AS_OPENSEARCH_URL: {{ include "agentsearch.opensearchUrl" . | quote }}
+  {{- end }}
+  AS_OBJECT_STORE_DIR: /var/lib/agentsearch/objects
+  AS_FILES_BASE_DIR: /var/lib/agentsearch/sources
+  AS_SSO_ALLOW_HTTP_LOCALHOST: "false"
+  AS_LLM_PROVIDER: {{ $v.config.llmProvider | quote }}
+  AS_MODEL_PRESET: {{ $v.config.modelPreset | quote }}
+  AS_LOCAL_MODELS_ONLY: {{ $v.config.localModelsOnly | toString | quote }}
+  {{- if $v.config.modelsToml }}
+  AS_MODELS_FILE: /etc/agentsearch/models.toml
+  {{- end }}
+  AS_MODEL_DOCTOR_FILE: /tmp/model_doctor.json
+  AS_SIGNUP_MODE: {{ $v.config.signupMode | quote }}
+  AS_RERANK_PROFILE: {{ $v.config.rerankProfile | quote }}
+  AS_WORKER_QUEUES: {{ $v.config.workerQueues | quote }}
+  AS_FACTS_ENABLED: {{ $v.config.facts.enabled | toString | quote }}
+  AS_FACTS_LLM: {{ $v.config.facts.llm | toString | quote }}
+  AS_KMS_KEK_URI: {{ $v.kek.uri | quote }}
+  {{- if $v.kek.previousUris }}
+  AS_KMS_PREVIOUS_KEK_URIS: {{ $v.kek.previousUris | quote }}
+  {{- end }}
+  {{- if and (hasPrefix "local://" $v.kek.uri) $v.kek.existingSecret }}
+  AS_KMS_LOCAL_KEYSET_FILE: /run/secrets/agentsearch/kek.json
+  {{- end }}
+  {{- if $v.database.sslmode }}
+  AS_PG_SSLMODE: {{ $v.database.sslmode | quote }}
+  {{- end }}
+  {{- if $v.database.caConfigMap }}
+  AS_PG_SSLROOTCERT: /etc/agentsearch/pg-ca/ca.crt
+  {{- end }}
+  {{- if $v.config.otlpEndpoint }}
+  AS_OTEL_EXPORTER_OTLP_ENDPOINT: {{ $v.config.otlpEndpoint | quote }}
+  {{- end }}
+  {{- if $v.config.alertWebhookUrl }}
+  AS_ALERT_WEBHOOK_URL: {{ $v.config.alertWebhookUrl | quote }}
+  {{- end }}
+  # No phone-home: nothing downloads models or checks for updates at run time.
+  HF_HUB_OFFLINE: "1"
+  {{- range $k, $val := $v.config.extraEnv }}
+  {{ $k }}: {{ $val | toString | quote }}
+  {{- end }}

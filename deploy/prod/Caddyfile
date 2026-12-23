@@ -1,0 +1,16 @@
+# Edge proxy of the single-host stack (compose profile `edge`): one origin for web and API, plain HTTP on :8080,
+# for a TLS-terminating load balancer in front. To terminate TLS here instead, mount your own Caddyfile with a
+# `tls /certs/tls.crt /certs/tls.key` line (certificates from AS_EDGE_CERT_DIR). Automatic HTTPS is off: Caddy
+# never contacts a certificate authority.
+{
+	admin off
+	auto_https off
+	persist_config off
+}
+
+{$AS_EDGE_SITE::8080} {
+	# AS_WEB_BASE_PATH: the path prefix of AS_PUBLIC_URL, empty at the root. Paths are passed on unchanged.
+	@api path {$AS_WEB_BASE_PATH}/v1 {$AS_WEB_BASE_PATH}/v1/* {$AS_WEB_BASE_PATH}/scim/* {$AS_WEB_BASE_PATH}/docs {$AS_WEB_BASE_PATH}/docs/* {$AS_WEB_BASE_PATH}/openapi.json {$AS_WEB_BASE_PATH}/llms.txt {$AS_WEB_BASE_PATH}/healthz
+	reverse_proxy @api api:8180
+	reverse_proxy web:3000
+}

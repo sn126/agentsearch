@@ -1,0 +1,12 @@
+{
+  "interactiveLogin": true,
+  "httpServer": "NettyWrapper",
+  "tokenCallbacks": [
+    {
+      "issuerId": "wrongaud",
+      "requestMappings": [
+        {"requestParam": "code", "match": "*", "claims": {"aud": ["some-other-client"]}}
+      ]
+    }
+  ]
+}

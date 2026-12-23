@@ -1,0 +1,1463 @@
+{
+ "synthetic": true,
+ "self": "self",
+ "self_names": [
+  "Tallowmere Health Analytics, Inc.",
+  "Tallowmere Health Analytics",
+  "Tallowmere"
+ ],
+ "people": {
+  "person:dana": [
+   "Dana",
+   "Dana Okonkwo-Reyes",
+   "Okonkwo-Reyes"
+  ],
+  "person:maria": [
+   "Feldhaus-Ilunga",
+   "Maria",
+   "Maria Feldhaus-Ilunga"
+  ],
+  "person:priyanka": [
+   "Priyanka",
+   "Priyanka Thorsvald",
+   "Thorsvald"
+  ],
+  "person:samir": [
+   "Achterberg",
+   "Samir",
+   "Samir Achterberg"
+  ],
+  "person:leo": [
+   "Leopold",
+   "Leopold Varga-Stenmark",
+   "Varga-Stenmark"
+  ],
+  "person:fiona": [
+   "Barraclough-Nkemelu",
+   "Fiona",
+   "Fiona Barraclough-Nkemelu"
+  ],
+  "person:hana": [
+   "Hana",
+   "Hana Ruskova-Pell",
+   "Ruskova-Pell"
+  ],
+  "person:eve": [
+   "Eve",
+   "Eve Lindqvist-Amadi",
+   "Lindqvist-Amadi"
+  ],
+  "person:ilse": [
+   "Ilse",
+   "Ilse Moerdijk-Asante",
+   "Moerdijk-Asante"
+  ]
+ },
+ "entities": {
+  "brackenfield": [
+   "Brackenfield Health Systems, Inc.",
+   "Brackenfield Health Systems",
+   "Brackenfield",
+   "BHS"
+  ],
+  "marlowe": [
+   "Marlowe & Teague Clinics LLP",
+   "Marlowe & Teague",
+   "Marlowe and Teague",
+   "M&T Clinics",
+   "Marlowe"
+  ],
+  "northcastle": [
+   "Northcastle Regional Hospital Trust",
+   "Northcastle Regional",
+   "Northcastle",
+   "NRHT"
+  ],
+  "ivybridge": [
+   "Ivybridge Pharmacy Group Ltd.",
+   "Ivybridge Pharmacy Group",
+   "Ivybridge Pharmacy",
+   "Ivybridge",
+   "IPG"
+  ],
+  "quorra": [
+   "Quorra Diagnostics, Inc.",
+   "Quorra Diagnostics",
+   "Quorra Dx",
+   "Quorra"
+  ],
+  "sablewood": [
+   "Sablewood Care Homes Ltd",
+   "Sablewood Care Homes",
+   "Sablewood"
+  ],
+  "fenmoor": [
+   "Fenmoor Insurance Mutual",
+   "Fenmoor Mutual",
+   "Fenmoor"
+  ],
+  "ottergate": [
+   "Ottergate Laboratories Ltd",
+   "Ottergate Laboratories",
+   "Ottergate Labs",
+   "Ottergate"
+  ],
+  "cirrovale": [
+   "Cirrovale Hosting Ltd.",
+   "Cirrovale Cloud Hosting",
+   "Cirrovale Hosting",
+   "Cirrovale"
+  ],
+  "pellbright": [
+   "Pellbright Assurance Partners",
+   "Pellbright Assurance",
+   "Pellbright"
+  ],
+  "dunmarrow": [
+   "Dunmarrow Payroll Services",
+   "Dunmarrow Payroll",
+   "Dunmarrow"
+  ],
+  "kestrelpoint": [
+   "Kestrelpoint Legal LLP",
+   "Kestrelpoint Legal",
+   "Kestrelpoint"
+  ],
+  "hollowmere": [
+   "Hollowmere Data Centres Ltd",
+   "Hollowmere Data Centres",
+   "Hollowmere"
+  ],
+  "tarnwick": [
+   "Tarnwick Office Supplies",
+   "Tarnwick Office",
+   "Tarnwick"
+  ],
+  "glimmerfold": [
+   "Glimmerfold Translation Services",
+   "Glimmerfold Translations",
+   "Glimmerfold"
+  ],
+  "wexcombe": [
+   "Wexcombe Dental Partners",
+   "Wexcombe Dental",
+   "Wexcombe"
+  ],
+  "INV-2024-0107": [
+   "INV-2024-0107"
+  ],
+  "INV-2024-0142": [
+   "INV-2024-0142"
+  ],
+  "INV-2025-0031": [
+   "INV-2025-0031"
+  ],
+  "INV-2025-0088": [
+   "INV-2025-0088"
+  ],
+  "INV-2024-0118": [
+   "INV-2024-0118"
+  ],
+  "INV-2025-0012": [
+   "INV-2025-0012"
+  ],
+  "INV-2026-0023": [
+   "INV-2026-0023"
+  ],
+  "INV-2024-0131": [
+   "INV-2024-0131"
+  ],
+  "INV-2023-0088": [
+   "INV-2023-0088"
+  ],
+  "INV-2024-0102": [
+   "INV-2024-0102"
+  ],
+  "INV-2025-0047": [
+   "INV-2025-0047"
+  ],
+  "INV-2024-0151": [
+   "INV-2024-0151"
+  ],
+  "INV-2025-0050": [
+   "INV-2025-0050"
+  ],
+  "INV-2025-0055": [
+   "INV-2025-0055"
+  ],
+  "INV-2026-0019": [
+   "INV-2026-0019"
+  ],
+  "INV-2025-0009": [
+   "INV-2025-0009"
+  ],
+  "INV-2025-0071": [
+   "INV-2025-0071"
+  ],
+  "INV-2026-0004": [
+   "INV-2026-0004"
+  ],
+  "INV-2024-0163": [
+   "INV-2024-0163"
+  ],
+  "PO-2025-014": [
+   "PO-2025-014"
+  ],
+  "PO-2026-003": [
+   "PO-2026-003"
+  ],
+  "PO-2025-021": [
+   "PO-2025-021"
+  ],
+  "PO-2025-002": [
+   "PO-2025-002"
+  ],
+  "PO-2025-030": [
+   "PO-2025-030"
+  ],
+  "PO-2025-009": [
+   "PO-2025-009"
+  ],
+  "PO-2026-011": [
+   "PO-2026-011"
+  ],
+  "PO-2026-007": [
+   "PO-2026-007"
+  ],
+  "person:dana": [
+   "Dana",
+   "Dana Okonkwo-Reyes",
+   "Okonkwo-Reyes"
+  ],
+  "person:maria": [
+   "Feldhaus-Ilunga",
+   "Maria",
+   "Maria Feldhaus-Ilunga"
+  ],
+  "person:priyanka": [
+   "Priyanka",
+   "Priyanka Thorsvald",
+   "Thorsvald"
+  ],
+  "person:samir": [
+   "Achterberg",
+   "Samir",
+   "Samir Achterberg"
+  ],
+  "person:leo": [
+   "Leopold",
+   "Leopold Varga-Stenmark",
+   "Varga-Stenmark"
+  ],
+  "person:fiona": [
+   "Barraclough-Nkemelu",
+   "Fiona",
+   "Fiona Barraclough-Nkemelu"
+  ],
+  "person:hana": [
+   "Hana",
+   "Hana Ruskova-Pell",
+   "Ruskova-Pell"
+  ],
+  "person:eve": [
+   "Eve",
+   "Eve Lindqvist-Amadi",
+   "Lindqvist-Amadi"
+  ],
+  "person:ilse": [
+   "Ilse",
+   "Ilse Moerdijk-Asante",
+   "Moerdijk-Asante"
+  ]
+ },
+ "docs": {
+  "board/Board minutes 2025-03-18.md": {
+   "doc_type": "other",
+   "fields": {}
+  },
+  "board/Board minutes 2025-09-23.md": {
+   "doc_type": "other",
+   "fields": {}
+  },
+  "board/Board minutes 2026-03-17.md": {
+   "doc_type": "other",
+   "fields": {}
+  },
+  "board/Board minutes 2026-09-22 (Project Larkspur).md": {
+   "doc_type": "other",
+   "fields": {}
+  },
+  "customers/brackenfield/BHS pilot agreement SIGNED.pdf": {
+   "doc_type": "contract",
+   "fields": {
+    "contract_kind": "pilot",
+    "counterparties": [
+     "brackenfield"
+    ],
+    "effective_date": "2024-02-12",
+    "status": "signed",
+    "our_signer": "person:priyanka",
+    "signed_date": "2024-02-12",
+    "fee": [
+     18000,
+     "USD"
+    ],
+    "payment_terms_days": null
+   }
+  },
+  "customers/brackenfield/BHS_MSA_draft_v1.docx": {
+   "doc_type": "contract",
+   "fields": {
+    "contract_kind": "msa",
+    "counterparties": [
+     "brackenfield"
+    ],
+    "status": "draft",
+    "payment_terms_days": 45,
+    "term_months": 36,
+    "our_signer": null,
+    "signed_date": null,
+    "effective_date": null
+   }
+  },
+  "customers/brackenfield/BHS_MSA_draft_v2 (Leo comments).docx": {
+   "doc_type": "contract",
+   "fields": {
+    "contract_kind": "msa",
+    "counterparties": [
+     "brackenfield"
+    ],
+    "status": "draft",
+    "payment_terms_days": 45,
+    "term_months": 36,
+    "our_signer": null,
+    "signed_date": null,
+    "effective_date": null
+   }
+  },
+  "customers/brackenfield/Brackenfield Health Systems MSA - FINAL signed.pdf": {
+   "doc_type": "contract",
+   "fields": {
+    "contract_kind": "msa",
+    "counterparties": [
+     "brackenfield"
+    ],
+    "effective_date": "2024-07-01",
+    "status": "signed",
+    "payment_terms_days": 30,
+    "term_months": 36,
+    "our_signer": "person:dana",
+    "signed_date": "2024-07-01",
+    "fee": null
+   }
+  },
+  "customers/brackenfield/NDA - Brackenfield Health Systems (executed).pdf": {
+   "doc_type": "contract",
+   "fields": {
+    "contract_kind": "nda",
+    "counterparties": [
+     "brackenfield"
+    ],
+    "effective_date": "2023-11-02",
+    "status": "signed",
+    "our_signer": "person:dana",
+    "signed_date": "2023-11-02",
+    "term_months": 24,
+    "payment_terms_days": null,
+    "fee": null
+   }
+  },
+  "customers/brackenfield/SOW-1 BHS - Platform implementation.md": {
+   "doc_type": "contract",
+   "fields": {
+    "contract_kind": "sow",
+    "counterparties": [
+     "brackenfield"
+    ],
+    "effective_date": "2024-07-08",
+    "status": "signed",
+    "fee": [
+     64000,
+     "USD"
+    ],
+    "our_signer": "person:dana",
+    "signed_date": "2024-07-08",
+    "payment_terms_days": null
+   }
+  },
+  "customers/brackenfield/SOW-2 BHS - Analytics module rollout.md": {
+   "doc_type": "contract",
+   "fields": {
+    "contract_kind": "sow",
+    "counterparties": [
+     "brackenfield"
+    ],
+    "effective_date": "2025-03-03",
+    "status": "signed",
+    "fee": [
+     120000,
+     "USD"
+    ],
+    "our_signer": "person:maria",
+    "signed_date": "2025-03-03",
+    "payment_terms_days": null
+   }
+  },
+  "customers/fenmoor/Fenmoor Mutual MSA - FINAL signed.pdf": {
+   "doc_type": "contract",
+   "fields": {
+    "contract_kind": "msa",
+    "counterparties": [
+     "fenmoor"
+    ],
+    "effective_date": "2025-05-05",
+    "status": "signed",
+    "payment_terms_days": 60,
+    "term_months": 36,
+    "our_signer": "person:dana",
+    "signed_date": "2025-05-05",
+    "fee": null
+   }
+  },
+  "customers/fenmoor/Fenmoor pilot agreement SIGNED.pdf": {
+   "doc_type": "contract",
+   "fields": {
+    "contract_kind": "pilot",
+    "counterparties": [
+     "fenmoor"
+    ],
+    "effective_date": "2025-01-22",
+    "status": "signed",
+    "our_signer": "person:priyanka",
+    "signed_date": "2025-01-22",
+    "fee": [
+     20000,
+     "USD"
+    ],
+    "payment_terms_days": null
+   }
+  },
+  "customers/fenmoor/NDA - Fenmoor Mutual (executed).pdf": {
+   "doc_type": "contract",
+   "fields": {
+    "contract_kind": "nda",
+    "counterparties": [
+     "fenmoor"
+    ],
+    "effective_date": "2024-12-05",
+    "status": "signed",
+    "our_signer": "person:priyanka",
+    "signed_date": "2024-12-05",
+    "term_months": 24,
+    "payment_terms_days": null,
+    "fee": null
+   }
+  },
+  "customers/fenmoor/SOW-1 Fenmoor - Claims analytics deployment.md": {
+   "doc_type": "contract",
+   "fields": {
+    "contract_kind": "sow",
+    "counterparties": [
+     "fenmoor"
+    ],
+    "effective_date": "2025-05-12",
+    "status": "signed",
+    "fee": [
+     96000,
+     "USD"
+    ],
+    "our_signer": "person:dana",
+    "signed_date": "2025-05-12",
+    "payment_terms_days": null
+   }
+  },
+  "customers/ivybridge/IPG pilot agreement SIGNED.pdf": {
+   "doc_type": "contract",
+   "fields": {
+    "contract_kind": "pilot",
+    "counterparties": [
+     "ivybridge"
+    ],
+    "effective_date": "2023-09-14",
+    "status": "signed",
+    "our_signer": "person:samir",
+    "signed_date": "2023-09-14",
+    "fee": [
+     9000,
+     "USD"
+    ],
+    "payment_terms_days": null
+   }
+  },
+  "customers/ivybridge/Ivybridge Pharmacy Group MSA - FINAL signed.pdf": {
+   "doc_type": "contract",
+   "fields": {
+    "contract_kind": "msa",
+    "counterparties": [
+     "ivybridge"
+    ],
+    "effective_date": "2024-01-10",
+    "status": "signed",
+    "payment_terms_days": 30,
+    "term_months": 36,
+    "our_signer": "person:dana",
+    "signed_date": "2024-01-10",
+    "fee": null
+   }
+  },
+  "customers/marlowe-teague/Marlowe & Teague MSA - FINAL signed.pdf": {
+   "doc_type": "contract",
+   "fields": {
+    "contract_kind": "msa",
+    "counterparties": [
+     "marlowe"
+    ],
+    "effective_date": "2024-10-15",
+    "status": "signed",
+    "payment_terms_days": 45,
+    "term_months": 24,
+    "our_signer": "person:maria",
+    "signed_date": "2024-10-15",
+    "fee": null
+   }
+  },
+  "customers/marlowe-teague/Marlowe pilot agreement SIGNED.pdf": {
+   "doc_type": "contract",
+   "fields": {
+    "contract_kind": "pilot",
+    "counterparties": [
+     "marlowe"
+    ],
+    "effective_date": "2024-04-03",
+    "status": "signed",
+    "our_signer": "person:samir",
+    "signed_date": "2024-04-03",
+    "fee": [
+     12500,
+     "USD"
+    ],
+    "payment_terms_days": null
+   }
+  },
+  "customers/marlowe-teague/NDA - Marlowe & Teague (executed).pdf": {
+   "doc_type": "contract",
+   "fields": {
+    "contract_kind": "nda",
+    "counterparties": [
+     "marlowe"
+    ],
+    "effective_date": "2024-01-20",
+    "status": "signed",
+    "our_signer": "person:samir",
+    "signed_date": "2024-01-20",
+    "term_months": 24,
+    "payment_terms_days": null,
+    "fee": null
+   }
+  },
+  "customers/northcastle/NDA - Northcastle Regional (executed).pdf": {
+   "doc_type": "contract",
+   "fields": {
+    "contract_kind": "nda",
+    "counterparties": [
+     "northcastle"
+    ],
+    "effective_date": "2024-03-11",
+    "status": "signed",
+    "our_signer": "person:priyanka",
+    "signed_date": "2024-03-11",
+    "term_months": 24,
+    "payment_terms_days": null,
+    "fee": null
+   }
+  },
+  "customers/northcastle/NRHT pilot agreement SIGNED.pdf": {
+   "doc_type": "contract",
+   "fields": {
+    "contract_kind": "pilot",
+    "counterparties": [
+     "northcastle"
+    ],
+    "effective_date": "2024-06-20",
+    "status": "signed",
+    "our_signer": "person:priyanka",
+    "signed_date": "2024-06-20",
+    "fee": [
+     25000,
+     "USD"
+    ],
+    "payment_terms_days": null
+   }
+  },
+  "customers/ottergate/Ottergate pilot agreement SIGNED.pdf": {
+   "doc_type": "contract",
+   "fields": {
+    "contract_kind": "pilot",
+    "counterparties": [
+     "ottergate"
+    ],
+    "effective_date": "2024-12-02",
+    "status": "signed",
+    "our_signer": "person:priyanka",
+    "signed_date": "2024-12-02",
+    "fee": [
+     7500,
+     "USD"
+    ],
+    "payment_terms_days": null
+   }
+  },
+  "customers/prospects/Wexcombe NDA draft.docx": {
+   "doc_type": "contract",
+   "fields": {
+    "contract_kind": "nda",
+    "counterparties": [
+     "wexcombe"
+    ],
+    "status": "draft",
+    "term_months": 24,
+    "our_signer": null,
+    "signed_date": null,
+    "effective_date": null
+   }
+  },
+  "customers/quorra/NDA - Quorra Diagnostics (executed).pdf": {
+   "doc_type": "contract",
+   "fields": {
+    "contract_kind": "nda",
+    "counterparties": [
+     "quorra"
+    ],
+    "effective_date": "2024-08-01",
+    "status": "signed",
+    "our_signer": "person:samir",
+    "signed_date": "2024-08-01",
+    "term_months": 24,
+    "payment_terms_days": null,
+    "fee": null
+   }
+  },
+  "customers/quorra/Quorra Diagnostics MSA - FINAL signed.pdf": {
+   "doc_type": "contract",
+   "fields": {
+    "contract_kind": "msa",
+    "counterparties": [
+     "quorra"
+    ],
+    "effective_date": "2025-02-01",
+    "status": "signed",
+    "payment_terms_days": 30,
+    "term_months": 24,
+    "our_signer": "person:maria",
+    "signed_date": "2025-02-01",
+    "fee": null
+   }
+  },
+  "customers/quorra/Quorra pilot agreement SIGNED.pdf": {
+   "doc_type": "contract",
+   "fields": {
+    "contract_kind": "pilot",
+    "counterparties": [
+     "quorra"
+    ],
+    "effective_date": "2024-09-09",
+    "status": "signed",
+    "our_signer": "person:samir",
+    "signed_date": "2024-09-09",
+    "fee": [
+     15000,
+     "USD"
+    ],
+    "payment_terms_days": null
+   }
+  },
+  "customers/sablewood/NDA - Sablewood Care Homes (executed).pdf": {
+   "doc_type": "contract",
+   "fields": {
+    "contract_kind": "nda",
+    "counterparties": [
+     "sablewood"
+    ],
+    "effective_date": "2024-10-28",
+    "status": "signed",
+    "our_signer": "person:priyanka",
+    "signed_date": "2024-10-28",
+    "term_months": 24,
+    "payment_terms_days": null,
+    "fee": null
+   }
+  },
+  "customers/sablewood/Sablewood_pilot_agreement_DRAFT.docx": {
+   "doc_type": "contract",
+   "fields": {
+    "contract_kind": "pilot",
+    "counterparties": [
+     "sablewood"
+    ],
+    "effective_date": null,
+    "status": "draft",
+    "our_signer": null,
+    "signed_date": null,
+    "fee": [
+     10000,
+     "USD"
+    ],
+    "payment_terms_days": null
+   }
+  },
+  "finance/invoices/Copy of INV-2024-0142 Brackenfield Health Systems.md": {
+   "doc_type": "invoice",
+   "fields": {
+    "invoice_number": "INV-2024-0142",
+    "customer": "brackenfield",
+    "issuer": "self",
+    "invoice_date": "2024-08-01",
+    "payment_terms_days": 30,
+    "amount": [
+     64000,
+     "USD"
+    ],
+    "status": "paid",
+    "due_date": null
+   }
+  },
+  "finance/invoices/INV-2024-0102 Ivybridge Pharmacy Group.md": {
+   "doc_type": "invoice",
+   "fields": {
+    "invoice_number": "INV-2024-0102",
+    "customer": "ivybridge",
+    "issuer": "self",
+    "invoice_date": "2024-02-01",
+    "payment_terms_days": 30,
+    "amount": [
+     75000,
+     "USD"
+    ],
+    "status": "paid",
+    "due_date": null
+   }
+  },
+  "finance/invoices/INV-2024-0142 Brackenfield Health Systems.md": {
+   "doc_type": "invoice",
+   "fields": {
+    "invoice_number": "INV-2024-0142",
+    "customer": "brackenfield",
+    "issuer": "self",
+    "invoice_date": "2024-08-01",
+    "payment_terms_days": 30,
+    "amount": [
+     64000,
+     "USD"
+    ],
+    "status": "paid",
+    "due_date": null
+   }
+  },
+  "finance/invoices/INV-2025-0012 Marlowe & Teague.md": {
+   "doc_type": "invoice",
+   "fields": {
+    "invoice_number": "INV-2025-0012",
+    "customer": "marlowe",
+    "issuer": "self",
+    "invoice_date": "2025-01-15",
+    "payment_terms_days": 45,
+    "amount": [
+     48000,
+     "USD"
+    ],
+    "status": "paid",
+    "due_date": null
+   }
+  },
+  "finance/invoices/INV-2025-0050 Quorra Diagnostics.md": {
+   "doc_type": "invoice",
+   "fields": {
+    "invoice_number": "INV-2025-0050",
+    "customer": "quorra",
+    "issuer": "self",
+    "invoice_date": "2025-06-28",
+    "payment_terms_days": 30,
+    "amount": [
+     58400,
+     "USD"
+    ],
+    "status": "void",
+    "due_date": null
+   }
+  },
+  "finance/invoices/INV-2025-0071 Fenmoor Mutual.md": {
+   "doc_type": "invoice",
+   "fields": {
+    "invoice_number": "INV-2025-0071",
+    "customer": "fenmoor",
+    "issuer": "self",
+    "invoice_date": "2025-08-15",
+    "payment_terms_days": 60,
+    "amount": [
+     96000,
+     "USD"
+    ],
+    "status": "paid",
+    "due_date": null
+   }
+  },
+  "finance/invoices/INV-2025-0088 Brackenfield Health Systems.md": {
+   "doc_type": "invoice",
+   "fields": {
+    "invoice_number": "INV-2025-0088",
+    "customer": "brackenfield",
+    "issuer": "self",
+    "invoice_date": "2025-10-01",
+    "payment_terms_days": 30,
+    "amount": [
+     60000,
+     "USD"
+    ],
+    "status": "overdue",
+    "due_date": null
+   }
+  },
+  "finance/invoices/INV-2026-0019 Quorra Diagnostics.md": {
+   "doc_type": "invoice",
+   "fields": {
+    "invoice_number": "INV-2026-0019",
+    "customer": "quorra",
+    "issuer": "self",
+    "invoice_date": "2026-11-10",
+    "payment_terms_days": 30,
+    "amount": [
+     44000,
+     "USD"
+    ],
+    "status": "sent",
+    "due_date": null
+   }
+  },
+  "finance/invoices/inv_2023_0088_ipg.pdf": {
+   "doc_type": "invoice",
+   "fields": {
+    "invoice_number": "INV-2023-0088",
+    "customer": "ivybridge",
+    "issuer": "self",
+    "invoice_date": "2023-10-01",
+    "payment_terms_days": 30,
+    "amount": [
+     9000,
+     "USD"
+    ],
+    "status": "paid",
+    "due_date": null
+   }
+  },
+  "finance/invoices/inv_2024_0107_bhs.pdf": {
+   "doc_type": "invoice",
+   "fields": {
+    "invoice_number": "INV-2024-0107",
+    "customer": "brackenfield",
+    "issuer": "self",
+    "invoice_date": "2024-03-15",
+    "payment_terms_days": 30,
+    "amount": [
+     18000,
+     "USD"
+    ],
+    "status": "paid",
+    "due_date": null
+   }
+  },
+  "finance/invoices/inv_2024_0118_marlowe.pdf": {
+   "doc_type": "invoice",
+   "fields": {
+    "invoice_number": "INV-2024-0118",
+    "customer": "marlowe",
+    "issuer": "self",
+    "invoice_date": "2024-05-01",
+    "payment_terms_days": 30,
+    "amount": [
+     12500,
+     "USD"
+    ],
+    "status": "paid",
+    "due_date": null
+   }
+  },
+  "finance/invoices/inv_2024_0131_nrht.pdf": {
+   "doc_type": "invoice",
+   "fields": {
+    "invoice_number": "INV-2024-0131",
+    "customer": "northcastle",
+    "issuer": "self",
+    "invoice_date": "2024-07-10",
+    "payment_terms_days": 30,
+    "amount": [
+     25000,
+     "USD"
+    ],
+    "status": "overdue",
+    "due_date": null
+   }
+  },
+  "finance/invoices/inv_2024_0151_quorra.pdf": {
+   "doc_type": "invoice",
+   "fields": {
+    "invoice_number": "INV-2024-0151",
+    "customer": "quorra",
+    "issuer": "self",
+    "invoice_date": "2024-10-01",
+    "payment_terms_days": 30,
+    "amount": [
+     15000,
+     "USD"
+    ],
+    "status": "paid",
+    "due_date": null
+   }
+  },
+  "finance/invoices/inv_2024_0163_ottergate.pdf": {
+   "doc_type": "invoice",
+   "fields": {
+    "invoice_number": "INV-2024-0163",
+    "customer": "ottergate",
+    "issuer": "self",
+    "invoice_date": "2024-12-20",
+    "payment_terms_days": 30,
+    "amount": [
+     7500,
+     "USD"
+    ],
+    "status": "overdue",
+    "due_date": null
+   }
+  },
+  "finance/invoices/inv_2025_0009_fenmoor.pdf": {
+   "doc_type": "invoice",
+   "fields": {
+    "invoice_number": "INV-2025-0009",
+    "customer": "fenmoor",
+    "issuer": "self",
+    "invoice_date": "2025-02-01",
+    "payment_terms_days": 30,
+    "amount": [
+     20000,
+     "USD"
+    ],
+    "status": "paid",
+    "due_date": null
+   }
+  },
+  "finance/invoices/inv_2025_0031_bhs (1).pdf": {
+   "doc_type": "invoice",
+   "fields": {
+    "invoice_number": "INV-2025-0031",
+    "customer": "brackenfield",
+    "issuer": "self",
+    "invoice_date": "2025-04-01",
+    "payment_terms_days": 30,
+    "amount": [
+     60000,
+     "USD"
+    ],
+    "status": "paid",
+    "due_date": null
+   }
+  },
+  "finance/invoices/inv_2025_0031_bhs.pdf": {
+   "doc_type": "invoice",
+   "fields": {
+    "invoice_number": "INV-2025-0031",
+    "customer": "brackenfield",
+    "issuer": "self",
+    "invoice_date": "2025-04-01",
+    "payment_terms_days": 30,
+    "amount": [
+     60000,
+     "USD"
+    ],
+    "status": "paid",
+    "due_date": null
+   }
+  },
+  "finance/invoices/inv_2025_0047_ipg.pdf": {
+   "doc_type": "invoice",
+   "fields": {
+    "invoice_number": "INV-2025-0047",
+    "customer": "ivybridge",
+    "issuer": "self",
+    "invoice_date": "2025-05-20",
+    "payment_terms_days": 30,
+    "amount": [
+     81200,
+     "USD"
+    ],
+    "status": "overdue",
+    "due_date": null
+   }
+  },
+  "finance/invoices/inv_2025_0055_quorra.pdf": {
+   "doc_type": "invoice",
+   "fields": {
+    "invoice_number": "INV-2025-0055",
+    "customer": "quorra",
+    "issuer": "self",
+    "invoice_date": "2025-06-30",
+    "payment_terms_days": 30,
+    "amount": [
+     58400,
+     "USD"
+    ],
+    "status": "paid",
+    "due_date": null
+   }
+  },
+  "finance/invoices/inv_2026_0004_fenmoor.pdf": {
+   "doc_type": "invoice",
+   "fields": {
+    "invoice_number": "INV-2026-0004",
+    "customer": "fenmoor",
+    "issuer": "self",
+    "invoice_date": "2026-01-15",
+    "payment_terms_days": 60,
+    "amount": [
+     96000,
+     "USD"
+    ],
+    "status": "overdue",
+    "due_date": null
+   }
+  },
+  "finance/invoices/inv_2026_0023_marlowe.pdf": {
+   "doc_type": "invoice",
+   "fields": {
+    "invoice_number": "INV-2026-0023",
+    "customer": "marlowe",
+    "issuer": "self",
+    "invoice_date": "2026-11-02",
+    "payment_terms_days": 45,
+    "amount": [
+     52750,
+     "USD"
+    ],
+    "status": "sent",
+    "due_date": null
+   }
+  },
+  "finance/purchase-orders/PO-2025-002 Dunmarrow.md": {
+   "doc_type": "purchase_order",
+   "fields": {
+    "po_number": "PO-2025-002",
+    "buyer": "self",
+    "supplier": "dunmarrow",
+    "po_date": "2025-01-08",
+    "total": [
+     11400.0,
+     "USD"
+    ],
+    "approver": "person:maria"
+   }
+  },
+  "finance/purchase-orders/PO-2025-009 Tarnwick.md": {
+   "doc_type": "purchase_order",
+   "fields": {
+    "po_number": "PO-2025-009",
+    "buyer": "self",
+    "supplier": "tarnwick",
+    "po_date": "2025-03-03",
+    "total": [
+     2310.5,
+     "USD"
+    ],
+    "approver": "person:fiona"
+   }
+  },
+  "finance/purchase-orders/PO-2025-014 Cirrovale.md": {
+   "doc_type": "purchase_order",
+   "fields": {
+    "po_number": "PO-2025-014",
+    "buyer": "self",
+    "supplier": "cirrovale",
+    "po_date": "2025-04-01",
+    "total": [
+     42000.0,
+     "USD"
+    ],
+    "approver": "person:maria"
+   }
+  },
+  "finance/purchase-orders/PO-2025-021 Pellbright.md": {
+   "doc_type": "purchase_order",
+   "fields": {
+    "po_number": "PO-2025-021",
+    "buyer": "self",
+    "supplier": "pellbright",
+    "po_date": "2025-06-12",
+    "total": [
+     28000.0,
+     "USD"
+    ],
+    "approver": "person:maria"
+   }
+  },
+  "finance/purchase-orders/PO-2025-030 Kestrelpoint.md": {
+   "doc_type": "purchase_order",
+   "fields": {
+    "po_number": "PO-2025-030",
+    "buyer": "self",
+    "supplier": "kestrelpoint",
+    "po_date": "2025-09-01",
+    "total": [
+     35000.0,
+     "USD"
+    ],
+    "approver": "person:maria"
+   }
+  },
+  "finance/purchase-orders/PO-2026-003 Cirrovale.md": {
+   "doc_type": "purchase_order",
+   "fields": {
+    "po_number": "PO-2026-003",
+    "buyer": "self",
+    "supplier": "cirrovale",
+    "po_date": "2026-02-01",
+    "total": [
+     46500.0,
+     "USD"
+    ],
+    "approver": "person:maria"
+   }
+  },
+  "finance/purchase-orders/PO-2026-007 Glimmerfold.md": {
+   "doc_type": "purchase_order",
+   "fields": {
+    "po_number": "PO-2026-007",
+    "buyer": "self",
+    "supplier": "glimmerfold",
+    "po_date": "2026-05-19",
+    "total": [
+     6200.0,
+     "USD"
+    ],
+    "approver": "person:maria"
+   }
+  },
+  "finance/purchase-orders/PO-2026-011 Tarnwick.md": {
+   "doc_type": "purchase_order",
+   "fields": {
+    "po_number": "PO-2026-011",
+    "buyer": "self",
+    "supplier": "tarnwick",
+    "po_date": "2026-08-22",
+    "total": [
+     1845.25,
+     "USD"
+    ],
+    "approver": "person:fiona"
+   }
+  },
+  "finance/reports/Budget 2026 summary.docx": {
+   "doc_type": "other",
+   "fields": {}
+  },
+  "finance/reports/FY2025 revenue summary.md": {
+   "doc_type": "other",
+   "fields": {}
+  },
+  "hr/Headcount plan 2026.md": {
+   "doc_type": "other",
+   "fields": {}
+  },
+  "hr/Offer letter - Tobiah Marchetti-Ullman.docx": {
+   "doc_type": "other",
+   "fields": {}
+  },
+  "hr/Salary bands 2026.md": {
+   "doc_type": "other",
+   "fields": {}
+  },
+  "legal/Hollowmere dispute - privileged memo.md": {
+   "doc_type": "other",
+   "fields": {}
+  },
+  "legal/Kestrelpoint engagement letter.pdf": {
+   "doc_type": "contract",
+   "fields": {
+    "contract_kind": "engagement_letter",
+    "counterparties": [
+     "kestrelpoint"
+    ],
+    "status": "signed",
+    "our_signer": "person:leo",
+    "signed_date": "2025-08-25",
+    "payment_terms_days": null
+   }
+  },
+  "legal/Legal hold notice - Hollowmere.md": {
+   "doc_type": "other",
+   "fields": {}
+  },
+  "legal/Northcastle MSA redline (legal only).docx": {
+   "doc_type": "contract",
+   "fields": {
+    "contract_kind": "msa",
+    "counterparties": [
+     "northcastle"
+    ],
+    "status": "draft",
+    "our_signer": null,
+    "signed_date": null,
+    "effective_date": null
+   }
+  },
+  "partner-share/Integration checklist.md": {
+   "doc_type": "other",
+   "fields": {}
+  },
+  "partner-share/Partner onboarding brief.md": {
+   "doc_type": "other",
+   "fields": {}
+  },
+  "people/Org chart 2026.md": {
+   "doc_type": "other",
+   "fields": {}
+  },
+  "people/Team directory.md": {
+   "doc_type": "other",
+   "fields": {}
+  },
+  "personal/dana/CEO private notes.md": {
+   "doc_type": "other",
+   "fields": {}
+  },
+  "personal/eve/2026 compensation statement.md": {
+   "doc_type": "other",
+   "fields": {}
+  },
+  "policies/Acceptable Use Policy.md": {
+   "doc_type": "policy",
+   "fields": {
+    "effective_date": null
+   }
+  },
+  "policies/Code of Conduct.md": {
+   "doc_type": "policy",
+   "fields": {
+    "effective_date": null
+   }
+  },
+  "policies/Data Retention Policy.md": {
+   "doc_type": "policy",
+   "fields": {
+    "effective_date": "2025-04-01"
+   }
+  },
+  "policies/Expense and Approval Policy.docx": {
+   "doc_type": "policy",
+   "fields": {
+    "effective_date": "2025-01-01"
+   }
+  },
+  "policies/Incident Response Policy.md": {
+   "doc_type": "policy",
+   "fields": {
+    "effective_date": "2025-06-01"
+   }
+  },
+  "policies/Information Security Policy v3.docx": {
+   "doc_type": "policy",
+   "fields": {
+    "effective_date": "2026-02-01",
+    "version": 3,
+    "status": "current",
+    "owner": "person:ilse"
+   }
+  },
+  "policies/Remote Work Policy.md": {
+   "doc_type": "policy",
+   "fields": {
+    "effective_date": null
+   }
+  },
+  "policies/Travel Policy.md": {
+   "doc_type": "policy",
+   "fields": {
+    "effective_date": null
+   }
+  },
+  "policies/Vendor Management Policy.md": {
+   "doc_type": "policy",
+   "fields": {
+    "effective_date": "2024-09-01"
+   }
+  },
+  "policies/Whistleblower Policy.md": {
+   "doc_type": "policy",
+   "fields": {
+    "effective_date": null
+   }
+  },
+  "policies/archive/Information Security Policy v2 (superseded).docx": {
+   "doc_type": "policy",
+   "fields": {
+    "effective_date": "2024-01-15",
+    "version": 2,
+    "status": "superseded"
+   }
+  },
+  "public/Careers.md": {
+   "doc_type": "other",
+   "fields": {}
+  },
+  "public/Press release - Series B.md": {
+   "doc_type": "other",
+   "fields": {}
+  },
+  "public/Privacy Notice.md": {
+   "doc_type": "other",
+   "fields": {}
+  },
+  "public/Product overview - Tallowmere Insight.md": {
+   "doc_type": "other",
+   "fields": {}
+  },
+  "sales/Pipeline notes Q4 2026.md": {
+   "doc_type": "other",
+   "fields": {}
+  },
+  "sales/Win-loss review 2025.md": {
+   "doc_type": "other",
+   "fields": {}
+  },
+  "vendors/assessments/Cirrovale vendor security assessment 2025.md": {
+   "doc_type": "security_assessment",
+   "fields": {
+    "vendor": "cirrovale",
+    "assessment_date": "2025-08-04",
+    "risk_rating": "low",
+    "assessor": "person:ilse"
+   }
+  },
+  "vendors/assessments/Dunmarrow vendor security assessment 2026.md": {
+   "doc_type": "security_assessment",
+   "fields": {
+    "vendor": "dunmarrow",
+    "assessment_date": "2026-01-12",
+    "risk_rating": "medium",
+    "assessor": "person:ilse"
+   }
+  },
+  "vendors/assessments/Glimmerfold vendor security assessment 2025.md": {
+   "doc_type": "security_assessment",
+   "fields": {
+    "vendor": "glimmerfold",
+    "assessment_date": "2025-08-29",
+    "risk_rating": "medium",
+    "assessor": "person:ilse"
+   }
+  },
+  "vendors/assessments/Hollowmere vendor security assessment 2026.md": {
+   "doc_type": "security_assessment",
+   "fields": {
+    "vendor": "hollowmere",
+    "assessment_date": "2026-04-02",
+    "risk_rating": "high",
+    "assessor": "person:ilse"
+   }
+  },
+  "vendors/assessments/Pellbright vendor security assessment 2025.md": {
+   "doc_type": "security_assessment",
+   "fields": {
+    "vendor": "pellbright",
+    "assessment_date": "2025-05-20",
+    "risk_rating": "low",
+    "assessor": "person:ilse"
+   }
+  },
+  "vendors/contracts/Cirrovale DPA signed.pdf": {
+   "doc_type": "contract",
+   "fields": {
+    "contract_kind": "dpa",
+    "counterparties": [
+     "cirrovale"
+    ],
+    "status": "signed",
+    "our_signer": "person:maria",
+    "signed_date": "2023-06-01",
+    "payment_terms_days": null,
+    "fee": null
+   }
+  },
+  "vendors/contracts/Cirrovale MSA executed.pdf": {
+   "doc_type": "contract",
+   "fields": {
+    "contract_kind": "msa",
+    "counterparties": [
+     "cirrovale"
+    ],
+    "effective_date": "2023-06-01",
+    "status": "signed",
+    "payment_terms_days": 30,
+    "our_signer": "person:maria",
+    "signed_date": "2023-06-01",
+    "fee": null
+   }
+  },
+  "vendors/contracts/Dunmarrow MSA executed.pdf": {
+   "doc_type": "contract",
+   "fields": {
+    "contract_kind": "msa",
+    "counterparties": [
+     "dunmarrow"
+    ],
+    "effective_date": "2022-11-01",
+    "status": "signed",
+    "payment_terms_days": 30,
+    "our_signer": "person:dana",
+    "signed_date": "2022-11-01",
+    "fee": null
+   }
+  },
+  "vendors/contracts/Glimmerfold MSA executed.pdf": {
+   "doc_type": "contract",
+   "fields": {
+    "contract_kind": "msa",
+    "counterparties": [
+     "glimmerfold"
+    ],
+    "effective_date": "2025-09-10",
+    "status": "signed",
+    "payment_terms_days": 30,
+    "our_signer": "person:maria",
+    "signed_date": "2025-09-10",
+    "fee": null
+   }
+  },
+  "vendors/contracts/Hollowmere MSA v3 draft.docx": {
+   "doc_type": "contract",
+   "fields": {
+    "contract_kind": "msa",
+    "counterparties": [
+     "hollowmere"
+    ],
+    "status": "draft",
+    "our_signer": null,
+    "signed_date": null,
+    "effective_date": null,
+    "payment_terms_days": null
+   }
+  },
+  "vendors/contracts/Pellbright MSA executed.pdf": {
+   "doc_type": "contract",
+   "fields": {
+    "contract_kind": "msa",
+    "counterparties": [
+     "pellbright"
+    ],
+    "effective_date": "2024-02-15",
+    "status": "signed",
+    "payment_terms_days": 30,
+    "our_signer": "person:maria",
+    "signed_date": "2024-02-15",
+    "fee": null
+   }
+  }
+ }
+}

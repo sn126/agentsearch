@@ -1,0 +1,48 @@
+# Air-gapped profile: nothing leaves the cluster. Images and model weights come from the
+# offline bundle (deploy/bundle) pushed to the in-boundary registry; LLM calls go only to a model server inside the
+# boundary (vLLM/SGLang/Ollama, not bundled); local_models_only makes the gateway refuse to start if any stage
+# would route elsewhere, and refuses web tools.
+#   helm install as agentsearch-<version>.tgz -f values-airgap.yaml -f my-values.yaml
+
+global:
+  imageRegistry: <registry.internal>/agentsearch
+
+config:
+  llmProvider: anthropic   # routed: endpoints from modelsToml (all local)
+  localModelsOnly: true
+  rerankProfile: cpu
+  modelsToml: |
+    preset = "t2"
+    local_models_only = true
+    [endpoints.vllm]
+    provider = "openai_compat"
+    base_url = "http://vllm.models.svc:8000/v1"
+    auth = "none"
+    local = true
+    [models."qwen3-32b"]
+    endpoint = "vllm"
+    upstream = "Qwen/Qwen3-32B"
+    model_class = "open"
+    params_b = 32
+    context_tokens = 131072
+    max_output_tokens = 8192
+    structured_output = "grammar"
+    tier = "T2"
+    [stages]
+    plan = "qwen3-32b"
+    read = "qwen3-32b"
+    answer = "qwen3-32b"
+    quick = "qwen3-32b"
+    judge = "qwen3-32b"
+    extract = "qwen3-32b"
+
+tei:
+  modelSource: image       # weights from the bundle's models image; TEI never contacts huggingface.co
+
+networkPolicy:
+  egress:
+    # the in-cluster model server only (namespace "models" here)
+    modelEndpoints:
+      - to: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: models}}}]
+        ports: [{protocol: TCP, port: 8000}]
+    extra: {api: [], worker: [], gateway: [], projector: [], tei: [], migrate: []}

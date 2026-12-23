@@ -1,0 +1,135 @@
+# agentsearch
+
+agentsearch is a multi-tenant search and answer API over your company's documents. Every result is filtered by
+the caller's access: you only ever see documents your key's user may read. Interactive reference: /docs
+(OpenAPI at /openapi.json).
+
+## Authentication
+
+Send your API key (`ask_...`) as a bearer token on every request. Keys belong to one user in one workspace.
+
+    Authorization: Bearer ask_xxxxxxxx
+
+Create and revoke keys with POST /v1/keys and DELETE /v1/keys/{id} (or in the web app under Settings).
+GET /v1/me tells you who the key is: `kind` ("human" or "service"), `role` and `scopes` (["*"] = everything).
+
+People who sign in with single sign-on get a session token (`ass_...`) that works like a key for 12 hours; after that
+calls return 401 `session_expired`. Agents should use API keys or service-account keys, not session tokens.
+
+Every response carries an `X-Request-Id` header (send your own, 1-128 chars of letters, digits and `._:-`, to
+correlate); quote it when reporting a problem. It is also recorded in the workspace's access log.
+
+## The five calls
+
+1. Search: ranked excerpts with citations to the source document.
+
+    curl -s localhost:8180/v1/search -H "Authorization: Bearer $KEY" -H "content-type: application/json" \
+      -d '{"objective": "how many vacation days do we get", "mode": "balanced", "max_results": 5}'
+
+2. Extract: pull passages from specific documents for a question.
+
+    curl -s localhost:8180/v1/extract -H "Authorization: Bearer $KEY" -H "content-type: application/json" \
+      -d '{"objective": "per diem for meals", "doc_ids": ["<doc_id from search>"]}'
+
+3. Research: a structured answer that follows your JSON Schema. Asynchronous: returns 202 {run_id}.
+
+    curl -s localhost:8180/v1/research -H "Authorization: Bearer $KEY" -H "content-type: application/json" \
+      -d '{"input": "Who owns Project Kestrel?", "tier": "base", "output_schema": {"type": "object",
+           "properties": {"owner": {"type": "string"}}, "required": ["owner"]}}'
+
+4. Chat: a conversation, one turn at a time. Asynchronous: returns 202 {run_id, session_id}.
+
+    curl -s -X POST localhost:8180/v1/chat/sessions -H "Authorization: Bearer $KEY"
+    curl -s localhost:8180/v1/chat/sessions/$SESSION/messages -H "Authorization: Bearer $KEY" \
+      -H "content-type: application/json" -d '{"message": "What is our travel policy?", "tier": "base"}'
+
+   Your sessions are private to you (admins do not see them): GET /v1/chat/sessions?limit=&cursor= lists them newest
+   first ({sessions: [{id, title, updated_at, message_count, last_message_preview}], next_cursor}), GET
+   /v1/chat/sessions/{id} reopens one with its answers, PATCH {"title"} renames it, DELETE removes it.
+   Citations in `basis` carry `title`, `label` ("Drive · Project plan"), `source_name` and `source_kind`, and
+   `external_url` for sources with a web link. An answer that no source supports has no citations. Read a cited
+   document's text (if you may read it) with GET /v1/documents/{doc_id}; it is audited as `document_read`.
+
+5. Monitors: get notified when a new or changed document matches a query.
+
+    curl -s localhost:8180/v1/monitors -H "Authorization: Bearer $KEY" -H "content-type: application/json" \
+      -d '{"query": "security incident", "webhook_url": "https://example.com/hook"}'
+
+## Runs and streaming
+
+Research and chat return a run id. Read the result with GET /v1/runs/{id} (status: queued, running, completed,
+failed, cancelled; `output`, `basis` with citations, `cost_usd`, `error: {code, message}`). Stream progress as
+server-sent events from GET /v1/runs/{id}/events. Every event has an id (its sequence number). To resume after a
+dropped connection, reconnect with the `Last-Event-ID` header (or `?after=<seq>`); the stream replays what you
+missed and ends with a `final` or `error` event. Stop a run with POST /v1/runs/{id}/cancel.
+
+Tiers (lite, base, core, pro) are budget envelopes: a higher tier may take more steps and read more sources, up
+to a maximum cost per run (lite $0.05, base $0.25, core $1, pro $4).
+
+## Errors
+
+Every non-2xx response has the same envelope:
+
+    {"error": {"code": "not_found", "message": "run not found", "details": ...}}
+
+Codes: unauthenticated, session_expired (401), insufficient role: forbidden (403), key lacks a scope: insufficient_scope (403), not_found (404), method_not_allowed (405),
+conflict codes such as run_active, sync_running, workspace_taken, last_admin (409), invalid_request (422, `details`
+lists the invalid fields), budget_exhausted (402), budget_too_low, root_not_allowed, invalid_config,
+invalid_schedule (400), connector_unavailable, index_unavailable (502), workflow_unavailable (503).
+
+## Budget
+
+Each workspace has a monthly budget (and optionally per-user budgets). GET /v1/budget shows `scopes`, the binding
+`effective` scope (limit, spent, reserved, remaining) and `affordable_tiers`. Starting a chat message or research
+run with a tier the remaining budget cannot cover returns 402 budget_exhausted immediately, with
+`scope`, `remaining_usd` and `required_usd` in the error. A run that exhausts its budget part-way fails with
+`error.code = budget_exhausted`; what it spent is charged, nothing more. There is no request-rate limit in the
+MVP; one chat session runs one turn at a time (409 run_active).
+
+## Connectors (admins)
+
+GET /v1/connectors lists sources with their last sync. Admins create (POST), change (PATCH), delete (DELETE) and
+sync (POST /v1/connectors/{id}/sync) them. Files connectors may only read directories the operator approved: the
+workspace's own directory and any extra roots (400 root_not_allowed otherwise).
+
+## Service accounts and scopes (for agents and integrations)
+
+Run an agent or integration as a service account, not as a person. A workspace admin creates one:
+
+    curl -s localhost:8180/v1/tenant/service-accounts -H "Authorization: Bearer $ADMIN_KEY" \
+      -H "content-type: application/json" \
+      -d '{"name": "support-bot", "groups": ["support"], "scopes": ["search", "extract"], "monthly_budget_usd": 5}'
+    -> 201 {"user_id", "email": "support-bot@service.<workspace>", "key_id", "api_key": "ask_...", "scopes": [...]}
+
+The key is shown once. A service account is a user with no admin rights, ever: it sees only documents its `groups`
+(and `user:<email>`) may read, its runs belong to it, and it cannot call /v1/tenant/* or manage keys (403 forbidden).
+
+Each key has scopes and every route checks them; a key without the needed scope gets 403 `insufficient_scope`, with
+`details: {required, granted}`. Give an agent the least it needs:
+
+    search            POST /v1/search
+    extract           POST /v1/extract
+    research          POST /v1/research, and reading/cancelling runs (GET /v1/runs/{id}, .../events, .../cancel)
+    chat              /v1/chat/sessions..., and reading/cancelling runs
+    monitors          /v1/monitors...
+    connectors:read   GET /v1/connectors, GET /v1/connectors/{id}/runs
+    *                 all of the above (never admin routes)
+
+GET /v1/me, GET /v1/budget and GET /llms.txt need no scope. `monthly_budget_usd` caps what the account may spend per
+UTC month (scope `user:<id>` in GET /v1/budget): a chat message or research run whose tier does not fit gets 402
+`budget_exhausted` with `scope`, `remaining_usd`, `required_usd`.
+
+Admin endpoints for service accounts: GET /v1/tenant/service-accounts (keys, `last_used_at`, `spent_usd_this_month`),
+PATCH /v1/tenant/service-accounts/{id} (`groups`, `scopes` for keys created afterwards, `monthly_budget_usd`, null
+removes the cap), DELETE (revokes all its keys at once). Rotate a key without downtime: POST
+/v1/tenant/service-accounts/{id}/keys returns a new key; switch the agent to it; then revoke the old one with
+DELETE /v1/keys/{old_key_id}?user_id={id}. Never share one key between agents: one service account each makes the
+access log readable.
+
+## Access log (admins)
+
+Every search, extract, completed chat/research run, run read and monitor match is recorded: who (user, human or
+service, key), when, the query, and the documents actually returned (never ones the caller could not read), plus
+`denied_count` for candidates the access check dropped, and the `X-Request-Id`. Admins read it with
+GET /v1/tenant/audit?user_id=&doc_id=&action=&since=&until=&limit=&cursor= (newest first; pass `next_cursor` back as
+`cursor`) and GET /v1/tenant/audit.csv. The log is append-only and kept AS_AUDIT_RETENTION_DAYS (default 365).

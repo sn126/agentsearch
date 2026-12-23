@@ -1,0 +1,1 @@
+{"principals": ["group:sales"], "deny": ["group:contractors"]}
